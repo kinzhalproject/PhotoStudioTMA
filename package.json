@@ -1,0 +1,17 @@
+{
+  "name": "tg-miniapp",
+  "version": "1.0.0",
+  "description": "AI Telegram Mini App with Standalone Mode",
+  "main": "start-all.js",
+  "scripts": {
+    "start": "node start-all.js standalone",
+    "start:standalone": "node start-all.js standalone",
+    "start:telegram": "node start-all.js telegram",
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install && cd ..",
+    "backend": "cd backend && npm run dev",
+    "frontend": "cd frontend && npm start"
+  },
+  "keywords": ["telegram", "miniapp", "ai", "react", "express"],
+  "author": "",
+  "license": "ISC"
+}
