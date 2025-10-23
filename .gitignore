@@ -38,7 +38,7 @@ Thumbs.db
 
 # Build
 /dist
-/build
+#/build
 
 # Uploads (temporary files)
 backend/uploads/*
