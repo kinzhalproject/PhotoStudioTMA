@@ -448,7 +448,21 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                 ⚡ <strong>Скорость:</strong> Обработка занимает 30-60 секунд. Результат появится автоматически
               </p>
             </div>
-
+            <div style={{
+              padding: '14px 16px',
+              background: '#fef2f2',
+              borderLeft: '4px solid #ef4444',
+              borderRadius: '8px'
+            }}>
+              <p style={{
+                fontSize: '14px',
+                color: '#991b1b',
+                margin: 0,
+                lineHeight: '1.6'
+              }}>
+                ⚠️ <strong>Перед генерацией обязательно выключите VPN</strong> 
+              </p>
+            </div>
             
           </div>
         </div>

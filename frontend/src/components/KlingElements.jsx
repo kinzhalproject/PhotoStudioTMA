@@ -475,6 +475,21 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 ⚠️ <strong>Избегайте:</strong> Размытых или темных изображений
               </p>
             </div>
+             <div style={{
+              padding: '14px 16px',
+              background: '#fef2f2',
+              borderLeft: '4px solid #ef4444',
+              borderRadius: '8px'
+            }}>
+              <p style={{
+                fontSize: '14px',
+                color: '#991b1b',
+                margin: 0,
+                lineHeight: '1.6'
+              }}>
+                ⚠️ <strong>Перед генерацией обязательно выключите VPN</strong> 
+              </p>
+            </div>
           </div>
         </div>
 
