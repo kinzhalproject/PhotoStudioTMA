@@ -1,4 +1,11 @@
-# 🤖 Telegram Mini App - AI Models# 🤖 AI Telegram Mini App
+# 🎬 Живое фото AI - Telegram Mini App
+
+Telegram Mini App для обработки изображений и видео с помощью искусственного интеллекта.
+
+[![Telegram](https://img.shields.io/badge/Telegram-Mini%20App-blue?logo=telegram)](https://t.me/imgcreateaibot)
+[![Node.js](https://img.shields.io/badge/Node.js-16+-green?logo=node.js)](https://nodejs.org/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-6.0+-green?logo=mongodb)](https://www.mongodb.com/)
+[![React](https://img.shields.io/badge/React-18+-blue?logo=react)](https://reactjs.org/)# 🤖 AI Telegram Mini App
 
 
 
