@@ -7,7 +7,7 @@ module.exports = {
   
   // Конфигурация Mini App
   miniApp: {
-    shortName: process.env.MINI_APP_SHORT_NAME || 'ai_models',
+    shortName: process.env.MINI_APP_SHORT_NAME,
     title: 'AI Models',
     description: 'Обработка изображений и генерация видео с помощью AI',
   }

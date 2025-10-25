@@ -5,7 +5,7 @@ const path = require('path');
 const mode = process.argv[2] || 'standalone';
 
 console.log('\n' + '='.repeat(60));
-console.log(`🚀 Запуск AI Telegram Mini App в режиме: ${mode.toUpperCase()}`);
+console.log(`🚀 Запуск Mini App в режиме: ${mode.toUpperCase()}`);
 console.log('='.repeat(60) + '\n');
 
 if (mode === 'telegram') {

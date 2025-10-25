@@ -3,11 +3,18 @@ const router = express.Router();
 const aiController = require('../controllers/ai.controller');
 const upload = require('../middleware/upload.middleware');
 const { telegramAuthMiddleware } = require('../middleware/telegramAuth');
+const { ensureUser, updateActivity } = require('../middleware/user.middleware');
 
 // Применяем Telegram auth middleware ко всем роутам
 // Если APP_MODE=standalone, middleware пропускает запросы
 // Если APP_MODE=telegram, middleware проверяет наличие Telegram initData
 router.use(telegramAuthMiddleware);
+
+// Создаем/обновляем пользователя из Telegram данных
+router.use(ensureUser);
+
+// Обновляем активность пользователя
+router.use(updateActivity);
 
 // Real ESRGAN - улучшение качества изображения (временно отключено)
 // router.post('/real-esrgan', upload.single('image'), aiController.realESRGAN);
@@ -17,9 +24,6 @@ router.post('/kling-elements', upload.array('images', 5), aiController.klingElem
 
 // Flux Kontext - редактирование изображений
 router.post('/flux-kontext', upload.array('images', 5), aiController.fluxKontext);
-
-// Photo Restoration - УДАЛЕНО (VseGPT API больше не используется)
-// router.post('/photo-restoration', upload.single('image'), aiController.photoRestoration);
 
 // Проверка статуса задачи
 router.get('/status/:requestId', aiController.checkStatus);

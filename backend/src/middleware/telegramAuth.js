@@ -33,32 +33,49 @@ const validateTelegramWebAppData = (initData, botToken) => {
 const telegramAuthMiddleware = (req, res, next) => {
   const appMode = process.env.APP_MODE;
 
-  if (appMode !== 'telegram') return next();
+  console.log(`\n🔐 Auth Middleware (Mode: ${appMode})`);
+  console.log(`📍 Path: ${req.method} ${req.path}`);
+
+  if (appMode !== 'telegram') {
+    console.log('✅ Standalone режим - пропускаем');
+    return next();
+  }
 
   const initData = req.headers['x-telegram-init-data'] || req.query.initData;
 
   if (!initData) {
+    console.log('❌ Отсутствует x-telegram-init-data');
     return res.status(401).json({
       error: 'Unauthorized',
       message: 'Access only via Telegram Mini App',
-      botUsername: 'support_bot'
+      botUsername: process.env.TELEGRAM_SUPPORT_BOT || 'imgcreateaibot'
     });
   }
 
+  console.log('📥 Получен initData (первые 50 символов):', initData.substring(0, 50) + '...');
+
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!botToken) {
+    console.error('❌ TELEGRAM_BOT_TOKEN не настроен');
     return res.status(500).json({ error: 'Bot token not configured' });
   }
 
   const user = validateTelegramWebAppData(initData, botToken);
 
   if (!user) {
+    console.log('❌ Неверная подпись Telegram');
     return res.status(401).json({
       error: 'Invalid Telegram data',
       message: 'Please open via Telegram Bot',
-      botUsername: 'support_bot'
+      botUsername: process.env.TELEGRAM_SUPPORT_BOT || 'imgcreateaibot'
     });
   }
+
+  console.log('✅ Аутентификация успешна:', {
+    id: user.id,
+    username: user.username || 'no username',
+    first_name: user.first_name
+  });
 
   req.telegramUser = user;
   next();

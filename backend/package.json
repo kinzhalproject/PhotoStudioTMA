@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "dev:standalone": "set APP_MODE=standalone&& nodemon server.js",
-    "dev:telegram": "set APP_MODE=telegram&& nodemon server.js"
+    "dev:telegram": "set APP_MODE=telegram&& nodemon server.js",
+    "test-bot": "node test-bot.js"
   },
   "keywords": [
     "telegram",
@@ -26,7 +27,8 @@
     "express": "^5.1.0",
     "form-data": "^4.0.4",
     "mongoose": "^8.19.2",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "node-telegram-bot-api": "^0.66.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

@@ -4,6 +4,7 @@ import KlingElements from './components/KlingElements';
 import RealESRGAN from './components/RealESRGAN';
 import FluxKontext from './components/FluxKontext';
 import HowItWorks from './components/HowItWorks';
+import apiService from './services/api.service';
 
 import Balance from './components/Balance';
 import Reviews from './components/Reviews';
@@ -16,10 +17,52 @@ function App() {
   const [selectedModel, setSelectedModel] = useState(null);
   const [tg, setTg] = useState(null);
   const [appMode, setAppMode] = useState(process.env.REACT_APP_MODE);
-  const [balance] = useState(0);
+  const [balance, setBalance] = useState(0);
+  const [loadingBalance, setLoadingBalance] = useState(true);
   const [videoLoaded, setVideoLoaded] = useState(false);
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
+
+  // Загрузка баланса при монтировании компонента
+  useEffect(() => {
+    const loadBalance = async () => {
+      try {
+        setLoadingBalance(true);
+        const response = await apiService.getBalance();
+        if (response.success) {
+          setBalance(response.balance);
+        }
+      } catch (error) {
+        console.error('Ошибка загрузки баланса:', error);
+      } finally {
+        setLoadingBalance(false);
+      }
+    };
+
+    loadBalance();
+  }, []);
+
+  // Функция для обновления баланса
+  const refreshBalance = async (delta, exactBalance) => {
+    if (exactBalance !== undefined) {
+      setBalance(exactBalance);
+      return;
+    }
+    
+    if (delta !== undefined) {
+      setBalance(prev => prev + delta);
+      return;
+    }
+    
+    try {
+      const response = await apiService.getBalance();
+      if (response.success) {
+        setBalance(response.balance);
+      }
+    } catch (error) {
+      console.error('Ошибка обновления баланса:', error);
+    }
+  };
 
   useEffect(() => {
     const mode = process.env.REACT_APP_MODE;
@@ -27,6 +70,8 @@ function App() {
 
     const telegram = window.Telegram?.WebApp;
     
+    // Если мы здесь - значит проверка в index.html пройдена
+    // (в telegram режиме блокировка происходит ДО загрузки React)
     if (mode === 'telegram' && telegram) {
       telegram.ready();
       telegram.expand();
@@ -43,7 +88,6 @@ function App() {
     if (!selectedModel && videoRef.current) {
       const video = videoRef.current;
       
-      // Сбрасываем состояние при возврате на главную
       setVideoLoaded(false);
       video.currentTime = 0;
       
@@ -68,7 +112,6 @@ function App() {
       video.addEventListener('loadeddata', handleLoadedData);
       video.addEventListener('ended', handleEnded);
       
-      // Если видео уже загружено, запускаем сразу
       if (video.readyState >= 3) {
         video.play().catch(err => console.log('Autoplay prevented:', err));
       }
@@ -86,21 +129,21 @@ function App() {
 
   const handleBack = () => {
     setSelectedModel(null);
+    refreshBalance();
   };
 
   const renderComponent = () => {
     switch (selectedModel) {
       case 'kling':
-        return <KlingElements onBack={handleBack} tg={tg} />;
+        return <KlingElements onBack={handleBack} tg={tg} onBalanceUpdate={refreshBalance} />;
       case 'esrgan':
-        return <RealESRGAN onBack={handleBack} tg={tg} />;
+        return <RealESRGAN onBack={handleBack} tg={tg} onBalanceUpdate={refreshBalance} />;
       case 'flux':
-        return <FluxKontext onBack={handleBack} tg={tg} />;
+        return <FluxKontext onBack={handleBack} tg={tg} onBalanceUpdate={refreshBalance} />;
       case 'howItWorks':
         return <HowItWorks onBack={handleBack} />;
-    
       case 'balance':
-        return <Balance onBack={handleBack} />;
+        return <Balance onBack={handleBack} balance={balance} onBalanceUpdate={refreshBalance} />;
       case 'reviews':
         return <Reviews onBack={handleBack} />;
       case 'about':
@@ -108,7 +151,7 @@ function App() {
       case 'support':
         return <Support onBack={handleBack} />;
       default:
-        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} />;
+        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} />;
     }
   };
 
@@ -124,7 +167,6 @@ function App() {
           overflow: 'hidden',
           backgroundColor: '#000'
         }}>
-          {/* Видео анимация (показывается пока не загрузится) */}
           <video 
             ref={videoRef}
             src="https://i.imgur.com/YcvS8lK.mp4"
@@ -139,7 +181,6 @@ function App() {
             }} 
           />
           
-          {/* Canvas с последним кадром (показывается после загрузки) */}
           <canvas 
             ref={canvasRef}
             style={{ 
@@ -150,7 +191,6 @@ function App() {
             }} 
           />
           
-          {/* Текст поверх */}
           <div style={{
             position: 'absolute',
             top: '50%',
@@ -174,7 +214,7 @@ function App() {
       <header style={{ backgroundColor: 'white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 1000 }}>
         <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <a 
+            <div 
               onClick={() => setSelectedModel(null)}
               style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
             >
@@ -191,7 +231,7 @@ function App() {
               >
                 Живое фото
               </h1>
-            </a>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div 
                 onClick={() => handleModelSelect('balance')}
@@ -213,7 +253,7 @@ function App() {
                   e.target.style.transform = 'scale(1)';
                 }}
               >
-                {balance} рублей
+                {loadingBalance ? '...' : `${balance} ₽`}
               </div>
             </div>
           </div>

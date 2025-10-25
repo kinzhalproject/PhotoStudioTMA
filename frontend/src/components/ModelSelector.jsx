@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 
-const ModelSelector = ({ onSelect, appMode }) => {
-  const [balance] = useState(0);
+const ModelSelector = ({ onSelect, appMode, balance = 0 }) => {
 
   const cards = [
     {

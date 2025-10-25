@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { ArrowLeft, CreditCard, Zap } from 'lucide-react';
+import apiService from '../services/api.service';
 
-const Balance = ({ onBack }) => {
-  const [balance] = useState(0);
+const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
+  const [balance, setBalance] = useState(initialBalance || 0);
+  const [processing, setProcessing] = useState(false);
 
   const packages = [
     { amount: 65, description: '1 реставрация или 0 оживлений' },
@@ -10,6 +12,55 @@ const Balance = ({ onBack }) => {
     { amount: 270, description: '4 реставрации или 2 оживление' },
     { amount: 405, description: '6 реставрации или 3 оживление' }
   ];
+
+  const handleTopUp = async (amount) => {
+    if (processing) return;
+
+    try {
+      setProcessing(true);
+      
+      // Мгновенно увеличиваем баланс на UI
+      const previousBalance = balance;
+      setBalance(prev => prev + amount);
+      
+      // Обновляем баланс в родительском компоненте МГНОВЕННО
+      if (onBalanceUpdate) {
+        onBalanceUpdate(amount); // Передаем изменение
+      }
+      
+      const response = await apiService.topUpBalance(amount);
+      
+      if (response.success) {
+        // Обновляем локальный баланс точным значением с сервера
+        if (response.balance !== undefined) {
+          setBalance(response.balance);
+          // Уведомляем родительский компонент о точном значении
+          if (onBalanceUpdate) {
+            onBalanceUpdate(0, response.balance); // Передаем точное значение
+          }
+        }
+
+        // Показываем уведомление
+        alert(`✅ Баланс пополнен на ${amount}₽\nТекущий баланс: ${response.balance}₽`);
+      } else {
+        // Возвращаем баланс обратно при ошибке
+        setBalance(previousBalance);
+        if (onBalanceUpdate) {
+          onBalanceUpdate(-amount); // Откатываем
+        }
+        alert('❌ Ошибка пополнения баланса');
+      }
+    } catch (error) {
+      console.error('Ошибка пополнения:', error);
+      // Откатываем баланс при ошибке
+      if (onBalanceUpdate) {
+        onBalanceUpdate(-amount); // Откатываем
+      }
+      alert('❌ Ошибка пополнения баланса. Попробуйте позже.');
+    } finally {
+      setProcessing(false);
+    }
+  };
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
@@ -126,27 +177,33 @@ const Balance = ({ onBack }) => {
                 {pack.price} ₽
               </div> */}
               <button
+                onClick={() => handleTopUp(pack.amount)}
+                disabled={processing}
                 style={{
                   width: '100%',
-                  background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
+                  background: processing ? '#9ca3af' : 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
                   color: 'white',
                   padding: '14px',
                   borderRadius: '12px',
                   fontWeight: '700',
                   fontSize: '16px',
                   border: 'none',
-                  cursor: 'pointer',
+                  cursor: processing ? 'not-allowed' : 'pointer',
                   transition: 'all 0.3s',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px'
                 }}
-                onMouseEnter={(e) => e.target.style.opacity = '0.9'}
-                onMouseLeave={(e) => e.target.style.opacity = '1'}
+                onMouseEnter={(e) => {
+                  if (!processing) e.target.style.opacity = '0.9';
+                }}
+                onMouseLeave={(e) => {
+                  if (!processing) e.target.style.opacity = '1';
+                }}
               >
                 <CreditCard style={{ width: '18px', height: '18px' }} />
-                Пополнить
+                {processing ? 'Обработка...' : 'Пополнить'}
               </button>
             </div>
           ))}
