@@ -1,31 +1,37 @@
+// DNS fix - ВАЖНО: ДО всех require
+const dns = require('dns');
+dns.setServers([
+  '8.8.8.8',      // Google DNS
+  '8.8.4.4',      // Google DNS
+  '1.1.1.1',      // Cloudflare DNS
+  '1.0.0.1'       // Cloudflare DNS
+]);
+
 require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const miniAppUrl = process.env.MINI_APP_URL;
+const miniAppShortName = process.env.MINI_APP_SHORT_NAME || 'app';
 
+// Validate configuration
 if (!token) {
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.error('⚠️  TELEGRAM_BOT_TOKEN не найден в .env файле');
-  console.error('ℹ️  Telegram бот не будет запущен.');
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
-  return;
+  console.error('❌ TELEGRAM_BOT_TOKEN not found in .env file');
+  throw new Error('TELEGRAM_BOT_TOKEN is required');
 }
 
 if (!miniAppUrl) {
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.error('⚠️  MINI_APP_URL не найден в .env файле');
-  console.error('ℹ️  Telegram бот не будет запущен.');
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
-  return;
+  console.error('❌ MINI_APP_URL not found in .env file');
+  throw new Error('MINI_APP_URL is required');
 }
 
 console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-console.log('🤖 Запуск Telegram бота...');
+console.log('🤖 Initializing Telegram Bot...');
 console.log(`📱 Mini App URL: ${miniAppUrl}`);
+console.log(`📝 Short name: ${miniAppShortName}`);
 console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-// Создаем бота с обработкой ошибок
+// Create bot instance with DNS and IPv4 fixes
 const bot = new TelegramBot(token, { 
   polling: {
     interval: 300,
@@ -33,48 +39,50 @@ const bot = new TelegramBot(token, {
     params: {
       timeout: 10
     }
+  },
+  request: {
+    agentOptions: {
+      keepAlive: true,
+      family: 4  // Принудительно IPv4
+    }
   }
 });
 
-// Проверяем подключение
+// Test connection
 bot.getMe()
   .then((botInfo) => {
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('✅ Бот успешно подключен!');
+    console.log('✅ Bot connected successfully!');
     console.log(`🤖 Username: @${botInfo.username}`);
     console.log(`📝 Name: ${botInfo.first_name}`);
     console.log(`🆔 ID: ${botInfo.id}`);
-    console.log('🔄 Polling активен');
+    console.log('🔄 Polling is active');
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
   })
   .catch((error) => {
     console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.error('❌ Ошибка подключения к Telegram API:');
-    console.error(error.message);
-    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.error('\n💡 Возможные причины:');
-    console.error('   1. Неверный TELEGRAM_BOT_TOKEN');
-    console.error('   2. Токен был отозван через @BotFather');
-    console.error('   3. Проблемы с сетью/файрволом на сервере');
-    console.error('   4. Telegram API временно недоступен\n');
-    // НЕ убиваем процесс, просто логируем ошибку
+    console.error('❌ Failed to connect to Telegram API');
+    console.error('Error:', error.message);
+    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    throw error;
   });
 
-// ===== КОМАНДА /start =====
+// Handle /start command
 bot.onText(/\/start/, (msg) => {
   const chatId = msg.chat.id;
-  const firstName = msg.from.first_name || 'Друг';
+  const firstName = msg.from.first_name || 'Friend';
   const userId = msg.from.id;
-  const username = msg.from.username ? `@${msg.from.username}` : 'без username';
+  const username = msg.from.username ? `@${msg.from.username}` : 'no username';
   
-  console.log(`\n👤 /start от: ${firstName} ${username} (ID: ${userId})`);
+  console.log(`\n👤 /start from: ${firstName} ${username} (ID: ${userId})`);
   
   const welcomeMessage = 
     `🎬 <b>Живое фото</b>\n\n` +
     `Превратите ваши фотографии в живые видео с помощью искусственного интеллекта!\n\n` +
     `<b>🎨 Что мы умеем:</b>\n` +
     `• Оживление фото — 135₽\n` +
-    `• Реставрация фото — 65₽\n` + `• ID пользователя — ${userId}\n` +
+    `• Реставрация фото — 65₽\n` +
+    `• Стартовый баланс: 1000₽\n\n` +
     `⚡ Результат готов за 2-5 минут!`;
   
   bot.sendMessage(chatId, welcomeMessage, {
@@ -91,26 +99,26 @@ bot.onText(/\/start/, (msg) => {
     }
   })
   .then(() => {
-    console.log('✅ Приветственное сообщение отправлено');
+    console.log('✅ Welcome message sent');
   })
   .catch((error) => {
-    console.error('❌ Ошибка отправки сообщения:', error.message);
+    console.error('❌ Error sending message:', error.message);
   });
 });
 
-// ===== ОБРАБОТКА ЛЮБЫХ ДРУГИХ СООБЩЕНИЙ =====
+// Handle other messages
 bot.on('message', (msg) => {
   const text = msg.text;
   
-  // Пропускаем команду /start
+  // Skip /start command
   if (text && text.startsWith('/start')) {
     return;
   }
   
   const chatId = msg.chat.id;
-  const firstName = msg.from.first_name || 'Друг';
+  const firstName = msg.from.first_name || 'Friend';
   
-  console.log(`\n💬 Сообщение от ${firstName}: "${text || '[не текст]'}"`);
+  console.log(`\n💬 Message from ${firstName}: "${text || '[not text]'}"`);
   
   bot.sendMessage(chatId,
     `👋 ${firstName}, для работы с AI нажмите кнопку ниже:`,
@@ -128,55 +136,38 @@ bot.on('message', (msg) => {
     }
   )
   .then(() => {
-    console.log('✅ Ответ отправлен');
+    console.log('✅ Response sent');
   })
   .catch((error) => {
-    console.error('❌ Ошибка отправки ответа:', error.message);
+    console.error('❌ Error sending response:', error.message);
   });
 });
 
-// ===== ОБРАБОТКА ОШИБОК POLLING =====
+// Handle polling errors
 bot.on('polling_error', (error) => {
-  console.error('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.error('❌ Polling error:');
-  console.error(`Code: ${error.code}`);
-  console.error(`Message: ${error.message}`);
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+  console.error('\n❌ Polling error:', error.code, error.message);
 });
 
-// ===== ОБРАБОТКА ДРУГИХ ОШИБОК =====
+// Handle other errors
 bot.on('error', (error) => {
-  console.error('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.error('❌ Bot error:');
-  console.error(error);
-  console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+  console.error('\n❌ Bot error:', error.message);
 });
 
-// ===== GRACEFUL SHUTDOWN =====
-process.on('SIGINT', () => {
-  console.log('\n🛑 Получен сигнал SIGINT, останавливаем бота...');
+// Graceful shutdown
+const shutdown = () => {
+  console.log('\n🛑 Stopping bot...');
   bot.stopPolling()
     .then(() => {
-      console.log('✅ Бот остановлен');
+      console.log('✅ Bot stopped');
       process.exit(0);
     })
     .catch((error) => {
-      console.error('❌ Ошибка остановки:', error.message);
+      console.error('❌ Error stopping bot:', error.message);
       process.exit(1);
     });
-});
+};
 
-process.on('SIGTERM', () => {
-  console.log('\n🛑 Получен сигнал SIGTERM, останавливаем бота...');
-  bot.stopPolling()
-    .then(() => {
-      console.log('✅ Бот остановлен');
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error('❌ Ошибка остановки:', error.message);
-      process.exit(1);
-    });
-});
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 module.exports = bot;

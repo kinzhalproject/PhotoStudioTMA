@@ -1,29 +1,33 @@
 module.exports = {
   apps: [{
     name: 'living-photo-backend',
-    script: './server.js', // или './index.js' - ваш главный файл
+    script: './server.js',
     
     // Рабочая директория
     cwd: '/var/www/backend',
     
-    // Переменные окружения
+    // Загружаем переменные из .env файла
+    env_file: '.env',
+    
+    // Переменные окружения (будут перезаписаны значениями из .env)
     env: {
-      NODE_ENV: process.env.NODE_ENV,
-      PORT: process.env.PORT
+      NODE_ENV: 'production',
+      PORT: 5000,
+      APP_MODE: 'telegram'
     },
     
     // Автоперезапуск при изменении файлов (для разработки)
-    watch: true,
+    watch: false,
     
-    // Количество инстансов (cluster mode)
-    instances: 'max', // Или 'max' для использования всех CPU
-    exec_mode: 'fork', // Или 'cluster' для нескольких инстансов
+    // Количество инстансов - ВАЖНО: только 1 для бота с polling!
+    instances: 1,
+    exec_mode: 'fork',
     
     // Автоперезапуск при крахе
     autorestart: true,
     
     // Максимальное использование памяти (перезапуск при превышении)
-    max_memory_restart: '3000M',
+    max_memory_restart: '2G',
     
     // Логи
     error_file: '/var/www/backend/logs/pm2-error.log',

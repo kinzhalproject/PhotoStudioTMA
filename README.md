@@ -1,103 +1,73 @@
 # 🎬 Живое фото AI - Telegram Mini App
 
-Telegram Mini App для обработки изображений и видео с помощью искусственного интеллекта.
+Telegram Mini App для создания живых фото и видео из изображений с помощью искусственного интеллекта.
 
 [![Telegram](https://img.shields.io/badge/Telegram-Mini%20App-blue?logo=telegram)](https://t.me/imgcreateaibot)
 [![Node.js](https://img.shields.io/badge/Node.js-16+-green?logo=node.js)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-6.0+-green?logo=mongodb)](https://www.mongodb.com/)
-[![React](https://img.shields.io/badge/React-18+-blue?logo=react)](https://reactjs.org/)# 🤖 AI Telegram Mini App
+[![React](https://img.shields.io/badge/React-18+-blue?logo=react)](https://reactjs.org/)
+[![PM2](https://img.shields.io/badge/PM2-Runtime-purple?logo=pm2)](https://pm2.keymetrics.io/)
 
+---
 
+## 📋 Описание
 
-> Telegram Mini App для работы с AI моделями генерации и обработки изображений/видеоПриложение с AI моделями для обработки изображений и генерации видео. Поддерживает два режима работы:
+Приложение для превращения статичных фотографий в живые видео и редактирования изображений через AI. Работает как Telegram Mini App с интеграцией GenAPI.
 
-- **Standalone** - обычный веб-сайт для тестирования
+**� Функции:**
+- 🎬 Генерация видео из фото (Kling Elements) — 135₽
+- 🖼️ AI редактирование изображений (Flux Kontext) — 65₽
+- 💰 Система балансов и транзакций
+- ⭐ Отзывы и рейтинги
+- � История операций
 
-[![Node.js](https://img.shields.io/badge/Node.js-v18+-green.svg)](https://nodejs.org/)- **Telegram** - Telegram Mini App для продакшена
+**🔧 Технологии:**
+- **Backend:** Express.js, MongoDB, Mongoose, Telegram Bot API
+- **Frontend:** React 18, Axios, Telegram WebApp SDK
+- **AI:** GenAPI (Kling Elements, Flux Kontext)
+- **Production:** PM2, Nginx, SSL
 
-[![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
+---
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)## 🎯 Возможности
-
-
-
----- **🎬 Kling Elements** - Генерация видео из изображений
-
-- **✨ Real ESRGAN** - Улучшение качества изображений
-
-## 🌟 Возможности- **📸 Photo Restoration** - Восстановление старых фотографий
-
-
-
-### Доступные AI модели:## 📦 Установка
-
-
-
-- 🎬 **Kling Elements** - Генерация видео из нескольких изображений (Standard/Pro)```bash
-
-- 🎥 **Kling v2.1** - Генерация видео с CFG Scale (Standard/Pro/Master)# Установка всех зависимостей
-
-- ✨ **Real ESRGAN** - Улучшение качества и разрешения изображенийnpm run install:all
-
-- 🎨 **Flux Kontext** - AI редактирование изображений```
-
-- 📸 **Photo Restoration** - Восстановление старых фотографий
-
-## 🚀 Запуск
-
-### Особенности:
-
-### Standalone режим (для тестирования)
-
-- ⚡ Быстрая интеграция с GenAPI и VseGPT
-
-- 🔄 Автоматический long-polling для отслеживания статусаЗапускает приложение как обычный веб-сайт без Telegram:
-
-- 📱 Поддержка Telegram Mini App и standalone веб-версии
-
-- 🎨 Современный UI с React 19```bash
-
-- 🛡️ Безопасная загрузка файлов с валидацией# Вариант 1: через npm
-
-- 📊 Отображение прогресса генерацииnpm start
-
-# или
-
----npm run start:standalone
-
-
-
-## 🚀 Быстрый старт# Вариант 2: через bat файл
-
-start-standalone.bat
-
-### 1. Установка
-
-# Вариант 3: напрямую
-
-```bashnode start-all.js standalone
-
-# Клонировать репозиторий```
-
-git clone https://github.com/your-username/tg-miniapp.git
-
-cd tg-miniappПосле запуска:
-
-- Frontend: http://localhost:3000
-
-# Установить зависимости- Backend: http://localhost:5000
-
-npm install- Health check: http://localhost:5000/health
+## 🏗️ Архитектура
 
 ```
+tg-miniapp/
+├── backend/              # Express API сервер
+│   ├── src/
+│   │   ├── routes/       # API маршруты
+│   │   ├── controllers/  # Бизнес-логика
+│   │   ├── models/       # MongoDB модели
+│   │   ├── middleware/   # Telegram auth, upload
+│   │   ├── services/     # GenAPI интеграция
+│   │   ├── config/       # Конфигурация
+│   │   ├── app.js        # Express приложение
+│   │   └── telegram-bot.js  # Telegram Bot
+│   ├── server.js         # Точка входа
+│   ├── ecosystem.config.js  # PM2 конфигурация
+│   └── test-bot.js       # Тест бота
+│
+├── frontend/             # React приложение
+│   ├── src/
+│   │   ├── components/   # React компоненты
+│   │   ├── services/     # API клиенты
+│   │   ├── App.jsx       # Главный компонент
+│   │   └── index.js      # Точка входа
+│   ├── build/            # Production build
+│   └── public/           # Статика
+│
+└── README.md            # Эта документация
+```
 
-### Telegram режим (для продакшена)
+---
 
-### 2. Настройка
+## 🚀 Быстрый старт
 
-Запускает приложение с Telegram ботом:
-
-Создайте файлы `.env`:
+### Требования
+- Node.js 16+
+- MongoDB 6.0+
+- npm или yarn
+- PM2 (для production)
 
 ```bash
 

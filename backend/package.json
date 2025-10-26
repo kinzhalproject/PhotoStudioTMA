@@ -8,7 +8,9 @@
     "dev": "nodemon server.js",
     "dev:standalone": "set APP_MODE=standalone&& nodemon server.js",
     "dev:telegram": "set APP_MODE=telegram&& nodemon server.js",
-    "test-bot": "node test-bot.js"
+    "test-bot": "node test-bot.js",
+    "deploy": "bash deploy.sh",
+    "quick-test": "node test-bot.js"
   },
   "keywords": [
     "telegram",

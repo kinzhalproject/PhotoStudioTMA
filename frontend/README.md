@@ -1,10 +1,10 @@
-# Getting Started with Create React App
+# Frontend - Живое фото AI
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React приложение для Telegram Mini App с AI генерацией видео и изображений.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 📋 Описание
 
 ### `npm start`
 

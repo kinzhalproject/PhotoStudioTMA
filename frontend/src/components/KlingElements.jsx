@@ -49,7 +49,27 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     setResult(null);
     setError(null);
   };
-
+    const handleDownload = async (url, filename) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Освобождаем память
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Ошибка скачивания:', error);
+      // Fallback - открываем в новой вкладке
+      window.open(url, '_blank');
+    }
+  };
   const removeImage = (index) => {
     const newFiles = files.filter((_, i) => i !== index);
     const newPreviews = previews.filter((_, i) => i !== index);
@@ -535,19 +555,33 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 Готово!
               </h3>
             </div>
-            <video
-              src={result}
-              controls
-              style={{
-                width: '100%',
-                borderRadius: '12px',
-                marginBottom: '20px',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
-              }}
-            />
-            <a
-              href={result}
-              download="generated-video.mp4"
+            
+            <div style={{
+              width: '100%',
+              maxHeight: '600px',
+              overflow: 'hidden',
+              borderRadius: '12px',
+              marginBottom: '20px',
+              backgroundColor: '#000',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+            }}>
+              <video
+                src={result}
+                controls
+                playsInline
+                preload="metadata"
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  maxHeight: '600px',
+                  objectFit: 'contain',
+                  display: 'block'
+                }}
+              />
+            </div>
+            
+            <button
+              onClick={() => handleDownload(result, 'generated-video.mp4')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -556,9 +590,10 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 color: 'white',
                 padding: '14px 28px',
                 borderRadius: '10px',
-                textDecoration: 'none',
+                border: 'none',
                 fontWeight: '600',
                 fontSize: '16px',
+                cursor: 'pointer',
                 transition: 'all 0.3s',
                 boxShadow: '0 4px 12px rgba(16,185,129,0.3)'
               }}
@@ -573,7 +608,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             >
               <Download style={{ width: '20px', height: '20px' }} />
               Скачать видео
-            </a>
+            </button>
           </div>
         )}
 

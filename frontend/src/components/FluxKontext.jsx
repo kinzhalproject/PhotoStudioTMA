@@ -59,6 +59,27 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     setFiles(newFiles);
     setPreviews(newPreviews);
   };
+  const handleDownload = async (url, filename) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Освобождаем память
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Ошибка скачивания:', error);
+      // Fallback - открываем в новой вкладке
+      window.open(url, '_blank');
+    }
+  };
 
   const handleSubmit = async () => {
     if (files.length === 0) {
@@ -513,7 +534,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             {Array.isArray(result) ? (
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                 gap: '20px'
               }}>
                 {result.map((img, index) => (
@@ -523,58 +544,91 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                     padding: '16px',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
                   }}>
-                    <img
-                      src={img}
-                      alt={`Result ${index + 1}`}
+                    <div style={{
+                      width: '100%',
+                      maxHeight: '400px',
+                      overflow: 'hidden',
+                      borderRadius: '8px',
+                      marginBottom: '12px',
+                      backgroundColor: '#f3f4f6',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      <img
+                        src={img}
+                        alt={`Result ${index + 1}`}
+                        style={{
+                          width: '100%',
+                          height: 'auto',
+                          maxHeight: '400px',
+                          objectFit: 'contain',
+                          display: 'block'
+                        }}
+                      />
+                    </div>
+                    <button
+                      onClick={() => handleDownload(img, `flux-result-${index + 1}.${options.outputFormat}`)}
                       style={{
-                        width: '100%',
-                        borderRadius: '8px',
-                        marginBottom: '12px',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                      }}
-                    />
-                    <a
-                      href={img}
-                      download={`flux-result-${index + 1}.${options.outputFormat}`}
-                      style={{
-                        display: 'inline-flex',
+                        display: 'flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: '8px',
                         background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                         color: 'white',
-                        padding: '10px 20px',
+                        padding: '12px 20px',
                         borderRadius: '8px',
-                        textDecoration: 'none',
+                        border: 'none',
                         fontWeight: '600',
                         fontSize: '14px',
+                        cursor: 'pointer',
                         transition: 'all 0.3s',
                         width: '100%',
-                        justifyContent: 'center'
+                        boxShadow: '0 2px 8px rgba(16,185,129,0.3)'
                       }}
-                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
-                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(16,185,129,0.4)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(16,185,129,0.3)';
+                      }}
                     >
                       <Download style={{ width: '16px', height: '16px' }} />
                       Скачать #{index + 1}
-                    </a>
+                    </button>
                   </div>
                 ))}
               </div>
             ) : (
               <>
-                <img
-                  src={result}
-                  alt="Result"
-                  style={{
-                    width: '100%',
-                    borderRadius: '12px',
-                    marginBottom: '20px',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
-                  }}
-                />
-                <a
-                  href={result}
-                  download={`flux-result.${options.outputFormat}`}
+                <div style={{
+                  width: '100%',
+                  maxHeight: '600px',
+                  overflow: 'hidden',
+                  borderRadius: '12px',
+                  marginBottom: '20px',
+                  backgroundColor: '#f3f4f6',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+                }}>
+                  <img
+                    src={result}
+                    alt="Result"
+                    style={{
+                      width: '100%',
+                      height: 'auto',
+                      maxHeight: '600px',
+                      objectFit: 'contain',
+                      display: 'block'
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={() => handleDownload(result, `flux-result.${options.outputFormat}`)}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -583,9 +637,10 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                     color: 'white',
                     padding: '14px 28px',
                     borderRadius: '10px',
-                    textDecoration: 'none',
+                    border: 'none',
                     fontWeight: '600',
                     fontSize: '16px',
+                    cursor: 'pointer',
                     transition: 'all 0.3s',
                     boxShadow: '0 4px 12px rgba(16,185,129,0.3)'
                   }}
@@ -600,7 +655,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                 >
                   <Download style={{ width: '20px', height: '20px' }} />
                   Скачать изображение
-                </a>
+                </button>
               </>
             )}
           </div>
