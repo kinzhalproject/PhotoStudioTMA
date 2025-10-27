@@ -5,7 +5,6 @@ import apiService from '../services/api.service';
 const Reviews = ({ onBack }) => {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [averageRating, setAverageRating] = useState(0);
   const [editingReview, setEditingReview] = useState(null);
   const [expandedReviews, setExpandedReviews] = useState({});
   const [formData, setFormData] = useState({
@@ -18,7 +17,6 @@ const Reviews = ({ onBack }) => {
   // Загрузка отзывов при монтировании
   useEffect(() => {
     loadReviews();
-    loadAverageRating();
   }, []);
 
   const loadReviews = async () => {
@@ -34,16 +32,6 @@ const Reviews = ({ onBack }) => {
     }
   };
 
-  const loadAverageRating = async () => {
-    try {
-      const data = await apiService.getAverageRating();
-      console.log('Average rating data:', data);
-      setAverageRating(data.averageRating || 0);
-    } catch (error) {
-      console.error('Ошибка загрузки рейтинга:', error);
-      setAverageRating(0);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -67,7 +55,6 @@ const Reviews = ({ onBack }) => {
       });
       
       await loadReviews();
-      await loadAverageRating();
       
       alert('✅ Отзыв отправлен на модерацию!');
     } catch (error) {

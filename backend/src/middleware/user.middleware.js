@@ -11,7 +11,7 @@ const ensureUser = async (req, res, next) => {
     // В standalone режиме создаем тестового пользователя
     if (appMode !== 'telegram') {
       // Получаем ID тестового пользователя из .env (по умолчанию 999999999 - админ)
-      const testUserId = parseInt(process.env.STANDALONE_USER_ID) || 999999999;
+      const testUserId = parseInt(process.env.STANDALONE_USER_ID);
       
       let testUser = await User.findOne({ telegramId: testUserId });
       

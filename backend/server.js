@@ -11,8 +11,8 @@ require('dotenv').config();
 const app = require('./src/app');
 const database = require('./src/config/database');
 
-const PORT = process.env.PORT || 5000;
-const APP_MODE = process.env.APP_MODE || 'standalone';
+const PORT = process.env.PORT;
+const APP_MODE = process.env.APP_MODE;
 
 // Запуск сервера с подключением к MongoDB
 async function startServer() {
@@ -30,7 +30,8 @@ async function startServer() {
     console.log('📑 Создание индексов...');
     await database.createIndexes();
     console.log('✅ Индексы созданы');
-    
+    console.log("🧩 Loaded .env from:", process.cwd());
+
     // Запускаем Express сервер
     const server = app.listen(PORT, () => {
       console.log('\n' + '='.repeat(60));

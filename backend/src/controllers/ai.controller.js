@@ -113,7 +113,7 @@ class AIController {
 
       const result = await genApiService.fluxKontext(imagePaths, prompt, {
         translateInput: req.body.translateInput !== 'false',
-        model: req.body.model || 'max',
+        model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
         guidanceScale: parseFloat(req.body.guidanceScale) || 3.5,
         numImages: numOutputImages,
         outputFormat: req.body.outputFormat || 'jpeg',
