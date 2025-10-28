@@ -161,6 +161,7 @@ function App() {
         <div style={{ 
           height: '300px', 
           display: 'flex',
+          zIndex: 2,
           alignItems: 'center',
           justifyContent: 'center',
           position: 'relative',
@@ -190,7 +191,7 @@ function App() {
               display: videoLoaded ? 'block' : 'none'
             }} 
           />
-           {/* Градиентный оверлей: тёмный снизу */}
+            {/* Градиентный оверлей: тёмный снизу */}
             <div style={{
               position: 'absolute',
               bottom: 0,
@@ -200,25 +201,21 @@ function App() {
               background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)',
               zIndex: 0
             }} />
-          <div style={{
+           <div style={{
             position: 'absolute',
-            top: '50%',
             bottom: '20px',
             left: '50%',
-            transform: 'translate(-50%, -50%)',  // Один transform
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
+            transform: 'translateX(-50%)',
+            // textAlign: 'center',
+             whiteSpace: 'nowrap',
             color: 'white',
-            textShadow: '2px 2px 6px rgba(0,0,0,0.8)',  // Один textShadow
+            textShadow: '2px 2px 6px rgba(0,0,0,0.8)',
             zIndex: 1,
-            maxWidth: '90vw',
+            maxWidth: '90vw', // оставляем отступы по краям
             padding: '0 10px',
             boxSizing: 'border-box'
           }}>
             <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 8px 0' }}>
-              🚀 Запускай агента!
-            </h2>
-            <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 8px 0' }}>  {/* Убрал 150px */}
               📸 Оживи фото!
             </h2>
             <p style={{ fontSize: '16px', margin: 0, opacity: 0.9, textAlign: 'center' }}>
