@@ -202,24 +202,28 @@ function App() {
             }} />
           <div style={{
             position: 'absolute',
+            top: '50%',
             bottom: '20px',
             left: '50%',
-            transform: 'translateX(-50%)',
-            // textAlign: 'center',
-             whiteSpace: 'nowrap',
+            transform: 'translate(-50%, -50%)',  // Один transform
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
             color: 'white',
-            textShadow: '2px 2px 6px rgba(0,0,0,0.8)',
+            textShadow: '2px 2px 6px rgba(0,0,0,0.8)',  // Один textShadow
             zIndex: 1,
-            maxWidth: '90vw', // оставляем отступы по краям
+            maxWidth: '90vw',
             padding: '0 10px',
             boxSizing: 'border-box'
           }}>
-            <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '150px 0 8px 0' }}>
+            <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 8px 0' }}>
+              🚀 Запускай агента!
+            </h2>
+            <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 8px 0' }}>  {/* Убрал 150px */}
               📸 Оживи фото!
             </h2>
-            <p style={{ fontSize: '16px', margin: 0, opacity: 0.9,  textAlign:'center' }}>
+            <p style={{ fontSize: '16px', margin: 0, opacity: 0.9, textAlign: 'center' }}>
               Сохрани драгоценные моменты по-новому!
-            </p>
+            </p>  {/* Один p, закрыт правильно */}
           </div>
         </div>
       )}
