@@ -8,8 +8,8 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
 
   const packages = [
     { amount: 65, description: '1 реставрация или 0 оживлений' },
-    { amount: 135, description: '2 реставрации или 1 оживление', popular: true },
-    { amount: 270, description: '4 реставрации или 2 оживление' },
+    { amount: 135, description: '2 реставрации или 1 оживление' },
+    { amount: 270, description: '4 реставрации или 2 оживление', popular: true},
     { amount: 405, description: '6 реставрации или 3 оживление' }
   ];
 

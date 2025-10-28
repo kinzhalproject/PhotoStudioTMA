@@ -448,21 +448,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               </p>
             </div>
 
-            <div style={{
-              padding: '14px 16px',
-              background: '#eff6ff',
-              borderLeft: '4px solid #3b82f6',
-              borderRadius: '8px'
-            }}>
-              <p style={{
-                fontSize: '14px',
-                color: '#1e40af',
-                margin: 0,
-                lineHeight: '1.6'
-              }}>
-                📷 <strong>Качество фото:</strong> Используйте изображения лиц с хорошим освещением и разрешением не менее 512x512 пикселей
-              </p>
-            </div>
+            
 
             <div style={{
               padding: '14px 16px',
@@ -480,21 +466,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               </p>
             </div>
 
-            <div style={{
-              padding: '14px 16px',
-              background: '#fef2f2',
-              borderLeft: '4px solid #ef4444',
-              borderRadius: '8px'
-            }}>
-              <p style={{
-                fontSize: '14px',
-                color: '#991b1b',
-                margin: 0,
-                lineHeight: '1.6'
-              }}>
-                ⚠️ <strong>Избегайте:</strong> Размытых или темных изображений
-              </p>
-            </div>
+            
              <div style={{
               padding: '14px 16px',
               background: '#fef2f2',
