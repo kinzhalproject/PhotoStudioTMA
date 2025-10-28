@@ -22,7 +22,7 @@ console.log('\n1. Environment Variables:');
 console.log(`   TELEGRAM_BOT_TOKEN: ${token ? '✅ Found (' + token.substring(0, 15) + '...)' : '❌ Missing'}`);
 console.log(`   Token length: ${token ? token.length : 0} characters`);
 console.log(`   MINI_APP_URL: ${miniAppUrl || '❌ Missing'}`);
-console.log(`   APP_MODE: ${process.env.APP_MODE || 'standalone'}`);
+console.log(`   APP_MODE: ${process.env.APP_MODE}`);
 console.log(`   Node.js version: ${process.version}`);
 
 if (!token) {

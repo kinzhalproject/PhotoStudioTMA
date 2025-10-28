@@ -48,7 +48,7 @@ const telegramAuthMiddleware = (req, res, next) => {
     return res.status(401).json({
       error: 'Unauthorized',
       message: 'Access only via Telegram Mini App',
-      botUsername: process.env.TELEGRAM_SUPPORT_BOT || 'imgcreateaibot'
+      botUsername: process.env.TELEGRAM_SUPPORT_BOT
     });
   }
 
