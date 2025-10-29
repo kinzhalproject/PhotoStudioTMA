@@ -14,7 +14,7 @@ class PricingService {
     // ✅ Пакеты пополнения баланса (защищенные на бэкенде)
     this.topUpPackages = [
       { 
-        amount: 10, 
+        amount: 65, 
         description: '1 реставрация или 0 оживлений',
         popular: false
       },
