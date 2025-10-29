@@ -134,10 +134,22 @@ class ApiService {
     const response = await this.api.get('/user/stats');
     return response.data;
   }
-  async getPaymentPackages() {
-    const response = await this.api.get('/payment/packages');
+
+  // ===== МЕТОДЫ ДЛЯ ПОЛУЧЕНИЯ ЦЕН =====
+
+  // Получить прайс-лист всех AI услуг с бэкенда
+  async getPriceList() {
+    const response = await this.api.get('/pricing/services');
     return response.data;
   }
+
+  // Получить пакеты пополнения баланса
+  async getPaymentPackages() {
+    const response = await this.api.get('/pricing/packages');
+    return response.data;
+  }
+
+  // ===== МЕТОДЫ ДЛЯ ПЛАТЕЖЕЙ =====
 
   // Создать платеж и получить URL для оплаты
   async createPayment(amount, description) {

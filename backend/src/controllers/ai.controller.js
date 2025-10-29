@@ -159,6 +159,85 @@ class AIController {
       res.status(500).json({ success: false, error: error.message });
     }
   }
+
+  // ✅ НОВЫЙ МЕТОД: Прокси для скачивания файлов (решает CORS)
+   async downloadProxy(req, res) {
+    try {
+      const { url } = req.query;
+      
+      if (!url) {
+        return res.status(400).json({ success: false, error: 'URL is required' });
+      }
+
+      console.log('📥 Download proxy request for:', url);
+
+      const axios = require('axios');
+      
+      // Скачиваем файл
+      const response = await axios({
+        method: 'GET',
+        url: url,
+        responseType: 'stream',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; TelegramBot/1.0)'
+        }
+      });
+
+      // ✅ Определяем имя файла из URL или заголовков
+      let filename = 'download';
+      const contentDisposition = response.headers['content-disposition'];
+      
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (match && match[1]) {
+          filename = match[1].replace(/['"]/g, '');
+        }
+      } else {
+        // Извлекаем имя из URL
+        const urlParts = url.split('/');
+        const urlFilename = urlParts[urlParts.length - 1];
+        if (urlFilename) {
+          filename = urlFilename.split('?')[0]; // Убираем query params
+        }
+      }
+
+      // ✅ Устанавливаем правильные заголовки для скачивания
+      const contentType = response.headers['content-type'] || 'application/octet-stream';
+      
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Access-Control-Allow-Origin', '*'); // Для CORS
+      res.setHeader('Access-Control-Allow-Methods', 'GET');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Cache-Control', 'no-cache');
+      
+      // Если есть Content-Length, передаем его
+      if (response.headers['content-length']) {
+        res.setHeader('Content-Length', response.headers['content-length']);
+      }
+
+      // ✅ Передаем поток напрямую
+      response.data.pipe(res);
+
+      // Обработка ошибок потока
+      response.data.on('error', (error) => {
+        console.error('❌ Stream error:', error);
+        if (!res.headersSent) {
+          res.status(500).json({ success: false, error: 'Stream error' });
+        }
+      });
+
+    } catch (error) {
+      console.error('❌ Download Proxy Error:', error.message);
+      
+      if (!res.headersSent) {
+        res.status(500).json({ 
+          success: false, 
+          error: error.message || 'Download failed'
+        });
+      }
+    }
+  }
 }
 
 module.exports = new AIController();

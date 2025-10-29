@@ -11,6 +11,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
   const [prompt, setPrompt] = useState('');
   const [balance, setBalance] = useState(0);
   const [loadingBalance, setLoadingBalance] = useState(true);
+  const [servicePrice, setServicePrice] = useState(65); // ✅ Цена с бэкенда (fallback 65)
   const [options] = useState({
     model: 'pro',
     guidanceScale: 3.5,
@@ -22,11 +23,10 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     isSync: false
   });
 
-  const FLUX_PRICE = 65; // Цена обработки фото
-
-  // Загрузка баланса при монтировании
+  // ✅ Загрузка баланса и цен при монтировании
   useEffect(() => {
     loadBalance();
+    loadServicePrice();
   }, []);
 
   const loadBalance = async () => {
@@ -43,11 +43,40 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     }
   };
 
+  // ✅ Загрузка цены с бэкенда
+  const loadServicePrice = async () => {
+    try {
+      const response = await apiService.getPriceList();
+      if (response.success && response.services) {
+        setServicePrice(response.services['flux-kontext'].price);
+        console.log('✅ Цена Flux Kontext загружена:', response.services['flux-kontext'].price);
+      }
+    } catch (error) {
+      console.error('❌ Ошибка загрузки цен:', error);
+      // Оставляем fallback значение 65
+    }
+  };
+
   const handleFileChange = (e) => {
-    const selectedFiles = Array.from(e.target.files).slice(0, 5);
+    const selectedFiles = Array.from(e.target.files).slice(0, 1);
+    
+    // ✅ Логирование для отладки
+    console.log('📱 Выбрано файлов:', selectedFiles.length);
+    console.log('📱 Файлы:', selectedFiles.map(f => ({ name: f.name, type: f.type, size: f.size })));
+    
+    if (selectedFiles.length === 0) {
+      console.warn('⚠️ Файлы не выбраны');
+      return;
+    }
+    
     setFiles(selectedFiles);
     
-    const newPreviews = selectedFiles.map(file => URL.createObjectURL(file));
+    const newPreviews = selectedFiles.map(file => {
+      const url = URL.createObjectURL(file);
+      console.log('✅ Создан preview:', url);
+      return url;
+    });
+    
     setPreviews(newPreviews);
     setResult(null);
     setError(null);
@@ -61,23 +90,76 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
   };
   const handleDownload = async (url, filename) => {
     try {
-      const response = await fetch(url);
+      // ✅ 1. Проверяем, запущено ли в Telegram
+      if (window.Telegram?.WebApp?.downloadFile) {
+        console.log('📱 Скачивание через Telegram API');
+        
+        // Используем встроенный метод Telegram
+        window.Telegram.WebApp.downloadFile({
+          url: url,
+          file_name: filename || 'result.jpg'
+        }, (accepted) => {
+          if (accepted) {
+            console.log('✅ Скачивание принято пользователем');
+            if (tg?.showAlert) {
+              tg.showAlert('✅ Файл скачивается!');
+            }
+          } else {
+            console.log('❌ Скачивание отклонено');
+          }
+        });
+        
+        return;
+      }
+
+      // ✅ 2. Fallback для веб-версии (через прокси)
+      console.log('🌐 Скачивание через прокси (веб-версия)');
+      
+      const response = await fetch(
+        `${process.env.REACT_APP_API_URL}/ai/download-proxy?url=${encodeURIComponent(url)}`,
+        {
+          headers: {
+            'x-telegram-init-data': window.Telegram?.WebApp?.initData || ''
+          }
+        }
+      );
+      
+      if (!response.ok) {
+        throw new Error('Ошибка скачивания через прокси');
+      }
+      
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.download = filename;
+      link.download = filename || 'result.jpg';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       
-      // Освобождаем память
       window.URL.revokeObjectURL(blobUrl);
+      
+      console.log('✅ Файл успешно скачан через прокси');
+      
     } catch (error) {
-      console.error('Ошибка скачивания:', error);
-      // Fallback - открываем в новой вкладке
-      window.open(url, '_blank');
+      console.error('❌ Ошибка скачивания:', error);
+      
+      // ✅ 3. Последний fallback - открыть в новой вкладке
+      if (tg?.showAlert) {
+        tg.showAlert('Не удалось скачать файл. Попробуем открыть в новой вкладке...');
+      }
+      
+      setTimeout(() => {
+        try {
+          window.open(url, '_blank');
+        } catch (e) {
+          console.error('❌ Не удалось открыть ссылку:', e);
+          if (tg?.showAlert) {
+            tg.showAlert('❌ Скачивание недоступно. Скопируйте ссылку вручную.');
+          }
+        }
+      }, 1000);
     }
   };
 
@@ -92,9 +174,9 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       return;
     }
 
-    // Проверка баланса на фронтенде
-    if (balance < FLUX_PRICE) {
-      setError(`Недостаточно средств. Требуется ${FLUX_PRICE}₽, у вас ${balance}₽`);
+    // ✅ Проверка баланса с учетом цены с бэкенда (только для UX)
+    if (balance < servicePrice) {
+      setError(`Недостаточно средств. Требуется ${servicePrice}₽, у вас ${balance}₽`);
       return;
     }
 
@@ -102,13 +184,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     setError(null);
     setResult(null);
     
-    // Мгновенно уменьшаем баланс на UI (локально и в App.jsx)
+    // Мгновенно уменьшаем баланс на UI (оптимистичное обновление)
     const previousBalance = balance;
-    setBalance(prev => prev - FLUX_PRICE);
+    setBalance(prev => prev - servicePrice);
     
-    // Обновляем баланс в родительском компоненте МГНОВЕННО
+    // Обновляем баланс в родительском компоненте
     if (onBalanceUpdate) {
-      onBalanceUpdate(-FLUX_PRICE); // Передаем изменение, а не вызываем загрузку
+      onBalanceUpdate(-servicePrice);
     }
     
     try {
@@ -122,7 +204,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           setBalance(response.balance);
           // Синхронизируем с родителем
           if (onBalanceUpdate) {
-            onBalanceUpdate(0, response.balance); // Передаем точное значение
+            onBalanceUpdate(0, response.balance);
           }
         }
         tg?.showAlert('✅ Изображение успешно обработано!');
@@ -130,7 +212,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         // Возвращаем баланс обратно при ошибке
         setBalance(previousBalance);
         if (onBalanceUpdate) {
-          onBalanceUpdate(FLUX_PRICE); // Возвращаем обратно
+          onBalanceUpdate(servicePrice);
         }
         setError('Ошибка обработки изображения');
       }
@@ -139,7 +221,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       // Возвращаем баланс обратно при ошибке
       setBalance(previousBalance);
       if (onBalanceUpdate) {
-        onBalanceUpdate(FLUX_PRICE); // Возвращаем обратно
+        onBalanceUpdate(servicePrice); // Возвращаем обратно
       }
       
       const errorMsg = err.response?.data?.error || err.message || 'Произошла ошибка при обработке';
@@ -267,12 +349,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             cursor: loading ? 'not-allowed' : 'pointer',
             transition: 'all 0.3s',
             background: loading ? '#f9fafb' : '#fafafa',
-            opacity: loading ? 0.6 : 1
+            opacity: loading ? 0.6 : 1,
+            WebkitTapHighlightColor: 'transparent'
           }}
           onMouseEnter={(e) => {
             if (!loading) {
-              e.currentTarget.style.borderColor = '#A78BFA';
-              e.currentTarget.style.background = '#faf5ff';
+              e.currentTarget.style.borderColor = '#FF6B6B';
+              e.currentTarget.style.background = '#fff5f5';
             }
           }}
           onMouseLeave={(e) => {
@@ -283,8 +366,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           }}>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
+              accept="image/*"
+              capture="environment"
               onChange={handleFileChange}
               disabled={loading}
               style={{ display: 'none' }}
@@ -292,22 +375,24 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             <Upload style={{
               width: '48px',
               height: '48px',
-              color: '#A78BFA',
+              color: '#FF6B6B',
               marginBottom: '12px'
             }} />
             <span style={{
               fontSize: '16px',
               fontWeight: '600',
               color: '#1f2937',
-              marginBottom: '4px'
+              marginBottom: '4px',
+              textAlign: 'center'
             }}>
-              Выберите изображениe
+              Выберите изображение
             </span>
             <span style={{
               fontSize: '14px',
-              color: '#6b7280'
+              color: '#6b7280',
+              textAlign: 'center'
             }}>
-              JPG, PNG
+              Нажмите для выбора из галереи
             </span>
           </label>
 
@@ -725,24 +810,24 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '16px',
-            background: balance < FLUX_PRICE ? '#fef2f2' : '#f0fdf4',
+            background: balance < servicePrice ? '#fef2f2' : '#f0fdf4',
             borderRadius: '12px',
             marginBottom: '16px',
-            border: balance < FLUX_PRICE ? '2px solid #fca5a5' : '2px solid #86efac'
+            border: balance < servicePrice ? '2px solid #fca5a5' : '2px solid #86efac'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Wallet style={{ width: '20px', height: '20px', color: balance < FLUX_PRICE ? '#dc2626' : '#16a34a' }} />
-              <span style={{ fontWeight: '600', color: balance < FLUX_PRICE ? '#dc2626' : '#16a34a' }}>
+              <Wallet style={{ width: '20px', height: '20px', color: balance < servicePrice ? '#dc2626' : '#16a34a' }} />
+              <span style={{ fontWeight: '600', color: balance < servicePrice ? '#dc2626' : '#16a34a' }}>
                 {loadingBalance ? 'Загрузка...' : `Ваш баланс: ${balance}₽`}
               </span>
             </div>
             <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
-              Стоимость: {FLUX_PRICE}₽
+              Стоимость: {servicePrice}₽
             </div>
           </div>
           
           {/* Предупреждение о недостаточном балансе */}
-          {balance < FLUX_PRICE && !loadingBalance && (
+          {balance < servicePrice && !loadingBalance && (
             <div style={{
               padding: '12px 16px',
               background: '#fee2e2',
@@ -755,7 +840,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             }}>
               <AlertCircle style={{ width: '18px', height: '18px', color: '#dc2626', flexShrink: 0 }} />
               <span style={{ color: '#dc2626', fontSize: '14px', fontWeight: '500' }}>
-                Недостаточно средств. Пополните баланс на {FLUX_PRICE - balance}₽
+                Недостаточно средств. Пополните баланс на {servicePrice - balance}₽
               </span>
             </div>
           )}
@@ -763,11 +848,11 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
         <button
           onClick={handleSubmit}
-          disabled={loading || files.length === 0 || !prompt.trim() || balance < FLUX_PRICE || loadingBalance}
+          disabled={loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance}
           style={{
             width: '100%',
             padding: '18px',
-            background: (loading || files.length === 0 || !prompt.trim() || balance < FLUX_PRICE || loadingBalance)
+            background: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance)
               ? '#d1d5db'
               : 'linear-gradient(135deg, #A78BFA 0%, #8b5cf6 100%)',
             color: 'white',
@@ -775,9 +860,9 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             borderRadius: '12px',
             fontSize: '18px',
             fontWeight: 'bold',
-            cursor: (loading || files.length === 0 || !prompt.trim() || balance < FLUX_PRICE || loadingBalance) ? 'not-allowed' : 'pointer',
+            cursor: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance) ? 'not-allowed' : 'pointer',
             transition: 'all 0.3s',
-            boxShadow: (loading || files.length === 0 || !prompt.trim() || balance < FLUX_PRICE || loadingBalance)
+            boxShadow: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance)
               ? 'none'
               : '0 4px 12px rgba(167,139,250,0.3)',
             display: 'flex',
@@ -786,13 +871,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             gap: '10px'
           }}
           onMouseEnter={(e) => {
-            if (!loading && files.length > 0 && prompt.trim() && balance >= FLUX_PRICE && !loadingBalance) {
+            if (!loading && files.length > 0 && prompt.trim() && balance >= servicePrice && !loadingBalance) {
               e.currentTarget.style.transform = 'translateY(-2px)';
               e.currentTarget.style.boxShadow = '0 6px 16px rgba(167,139,250,0.4)';
             }
           }}
           onMouseLeave={(e) => {
-            if (!loading && files.length > 0 && prompt.trim() && balance >= FLUX_PRICE && !loadingBalance) {
+            if (!loading && files.length > 0 && prompt.trim() && balance >= servicePrice && !loadingBalance) {
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = '0 4px 12px rgba(167,139,250,0.3)';
             }
@@ -803,7 +888,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               <Loader style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }} />
               Обработка...
             </>
-          ) : balance < FLUX_PRICE && !loadingBalance ? (
+          ) : balance < servicePrice && !loadingBalance ? (
             <>
               <Wallet style={{ width: '20px', height: '20px' }} />
               Пополните баланс

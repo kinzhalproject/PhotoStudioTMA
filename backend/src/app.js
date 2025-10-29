@@ -3,6 +3,7 @@ const cors = require('cors');
 const aiRoutes = require('./routes/ai.routes');
 const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
+const pricingRoutes = require('./routes/pricing.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
 
 const app = express();
@@ -256,6 +257,7 @@ app.use('/uploads', express.static('uploads'));
 app.use('/api/ai', aiRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/reviews', reviewRoutes);  // ИСПРАВЛЕНО: было /api/review, стало /api/reviews
+app.use('/api/pricing', pricingRoutes); // ✅ Публичный доступ к ценам (без авторизации)
 app.use('/api/payment', webhookRoutes); // Webhook без авторизации
 app.use('/api/payment', paymentRoutes); // Остальные payment routes с авторизацией
 

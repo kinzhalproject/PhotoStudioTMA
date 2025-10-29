@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, CreditCard, Zap, RefreshCw, X, Clock } from 'lucide-react';
+import { ArrowLeft, CreditCard, Zap, RefreshCw, X, Clock, ExternalLink } from 'lucide-react';
 import apiService from '../services/api.service';
 
 const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
@@ -11,7 +11,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   const [checkingPayment, setCheckingPayment] = useState(false);
   const [currentPaymentId, setCurrentPaymentId] = useState(null);
   const [paymentTimeLeft, setPaymentTimeLeft] = useState(null);
-  const [canceling, setCanceling] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState(null);
   const pollingIntervalRef = useRef(null);
   const timerIntervalRef = useRef(null);
 
@@ -25,6 +25,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   useEffect(() => {
     const lastPaymentId = localStorage.getItem('lastPaymentId');
     const paymentCreatedAt = localStorage.getItem('paymentCreatedAt');
+    const savedPaymentUrl = localStorage.getItem('paymentUrl');
     
     if (lastPaymentId && paymentCreatedAt) {
       const createdTime = parseInt(paymentCreatedAt);
@@ -35,12 +36,14 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
       if (remaining > 0) {
         setCurrentPaymentId(lastPaymentId);
         setPaymentTimeLeft(remaining);
+        setPaymentUrl(savedPaymentUrl);
         startPaymentPolling(lastPaymentId);
         startPaymentTimer(remaining);
       } else {
         // Платеж истек
         localStorage.removeItem('lastPaymentId');
         localStorage.removeItem('paymentCreatedAt');
+        localStorage.removeItem('paymentUrl');
       }
     }
 
@@ -97,9 +100,11 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
 
     localStorage.removeItem('lastPaymentId');
     localStorage.removeItem('paymentCreatedAt');
+    localStorage.removeItem('paymentUrl');
     setCheckingPayment(false);
     setCurrentPaymentId(null);
     setPaymentTimeLeft(null);
+    setPaymentUrl(null);
 
     const tg = window.Telegram?.WebApp;
     if (tg && tg.showAlert) {
@@ -121,62 +126,19 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   };
 
   /**
-   * ✅ Отменить текущий платеж
+   * ✅ Открыть ссылку на оплату
    */
-  const handleCancelPayment = async () => {
-    if (!currentPaymentId || canceling) return;
+  const handleOpenPayment = () => {
+    if (!paymentUrl) return;
 
     const tg = window.Telegram?.WebApp;
-    
-    // Подтверждение отмены
-    const confirmed = tg?.showConfirm 
-      ? await new Promise(resolve => {
-          tg.showConfirm('Вы уверены, что хотите отменить платеж?', resolve);
-        })
-      : window.confirm('Вы уверены, что хотите отменить платеж?');
-
-    if (!confirmed) return;
-
-    setCanceling(true);
-
-    try {
-      const response = await apiService.cancelPayment(currentPaymentId);
-      
-      if (response.success) {
-        // Останавливаем polling и таймер
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
-        }
-        if (timerIntervalRef.current) {
-          clearInterval(timerIntervalRef.current);
-        }
-
-        localStorage.removeItem('lastPaymentId');
-        localStorage.removeItem('paymentCreatedAt');
-        setCheckingPayment(false);
-        setCurrentPaymentId(null);
-        setPaymentTimeLeft(null);
-
-        if (tg && tg.showAlert) {
-          tg.showAlert('✅ Платеж успешно отменен.');
-        } else {
-          alert('✅ Платеж успешно отменен.');
-        }
-
-        await loadPaymentHistory();
-      }
-    } catch (error) {
-      console.error('Ошибка отмены платежа:', error);
-      
-      if (tg && tg.showAlert) {
-        tg.showAlert('❌ Не удалось отменить платеж. Возможно, он уже оплачен.');
-      } else {
-        alert('❌ Не удалось отменить платеж. Возможно, он уже оплачен.');
-      }
-    } finally {
-      setCanceling(false);
+    if (tg && tg.openLink) {
+      tg.openLink(paymentUrl);
+    } else {
+      window.open(paymentUrl, '_blank');
     }
   };
+
   const loadPackages = async () => {
     try {
       setLoadingPackages(true);
@@ -229,9 +191,11 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
           
           localStorage.removeItem('lastPaymentId');
           localStorage.removeItem('paymentCreatedAt');
+          localStorage.removeItem('paymentUrl');
           setCheckingPayment(false);
           setCurrentPaymentId(null);
           setPaymentTimeLeft(null);
+          setPaymentUrl(null);
 
           // Показываем уведомление
           const tg = window.Telegram?.WebApp;
@@ -253,9 +217,11 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
           
           localStorage.removeItem('lastPaymentId');
           localStorage.removeItem('paymentCreatedAt');
+          localStorage.removeItem('paymentUrl');
           setCheckingPayment(false);
           setCurrentPaymentId(null);
           setPaymentTimeLeft(null);
+          setPaymentUrl(null);
 
           const tg = window.Telegram?.WebApp;
           if (tg && tg.showAlert) {
@@ -314,6 +280,17 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   const handleTopUp = async (amount) => {
     if (processing) return;
 
+    const tg = window.Telegram?.WebApp;
+    
+    // ✅ Добавляем подтверждение перед пополнением
+    const confirmed = tg?.showConfirm 
+      ? await new Promise(resolve => {
+          tg.showConfirm(`Вы уверены, что хотите пополнить баланс на ${amount}₽?`, resolve);
+        })
+      : window.confirm(`Вы уверены, что хотите пополнить баланс на ${amount}₽?`);
+
+    if (!confirmed) return;
+
     setProcessing(true);
 
     try {
@@ -328,10 +305,11 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
         const createdAt = Date.now();
         localStorage.setItem('lastPaymentId', response.payment.id);
         localStorage.setItem('paymentCreatedAt', createdAt.toString());
+        localStorage.setItem('paymentUrl', response.payment.confirmationUrl);
+        setPaymentUrl(response.payment.confirmationUrl);
         
         console.log('🔗 Redirecting to payment URL:', response.payment.confirmationUrl);
 
-        const tg = window.Telegram?.WebApp;
         if (tg && tg.showAlert) {
           tg.showAlert('💳 Сейчас откроется страница оплаты. У вас есть 10 минут для завершения оплаты.');
         }
@@ -348,7 +326,6 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
           startPaymentTimer(600); // 10 минут = 600 секунд
         }, 500);
       } else {
-        const tg = window.Telegram?.WebApp;
         if (tg && tg.showAlert) {
           tg.showAlert('❌ Ошибка создания платежа');
         } else {
@@ -357,7 +334,6 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
       }
     } catch (error) {
       console.error('Ошибка пополнения:', error);
-      const tg = window.Telegram?.WebApp;
       if (tg && tg.showAlert) {
         tg.showAlert('❌ Ошибка создания платежа. Попробуйте позже.');
       } else {
@@ -465,7 +441,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
             </button>
           </div>
           
-          {/* ✅ Таймер и кнопка отмены */}
+          {/* ✅ Таймер и кнопка перехода к оплате */}
           {checkingPayment && currentPaymentId && (
             <div style={{ 
               marginTop: '30px', 
@@ -484,35 +460,39 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
               <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '16px' }}>
                 🔄 Автоматическая проверка статуса платежа...
               </p>
-              <button
-                onClick={handleCancelPayment}
-                disabled={canceling}
-                style={{
-                  background: canceling ? '#9ca3af' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                  color: 'white',
-                  padding: '12px 24px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: canceling ? 'not-allowed' : 'pointer',
-                  transition: 'all 0.3s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  margin: '0 auto'
-                }}
-                onMouseEnter={(e) => {
-                  if (!canceling) e.target.style.opacity = '0.9';
-                }}
-                onMouseLeave={(e) => {
-                  if (!canceling) e.target.style.opacity = '1';
-                }}
-              >
-                <X style={{ width: '18px', height: '18px' }} />
-                {canceling ? 'Отмена...' : 'Отменить платеж'}
-              </button>
+              {paymentUrl && (
+                <button
+                  onClick={handleOpenPayment}
+                  style={{
+                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    color: 'white',
+                    padding: '12px 24px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    transition: 'all 0.3s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    margin: '0 auto'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.target.style.opacity = '0.9';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.target.style.opacity = '1';
+                  }}
+                >
+                  <ExternalLink style={{ width: '18px', height: '18px' }} />
+                  Перейти к оплате
+                </button>
+              )}
+              <p style={{ fontSize: '12px', color: '#9ca3af', marginTop: '12px', textAlign: 'center' }}>
+                Платеж будет автоматически отменен после истечения времени
+              </p>
             </div>
           )}
 

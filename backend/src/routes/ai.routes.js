@@ -5,7 +5,10 @@ const upload = require('../middleware/upload.middleware');
 const { telegramAuthMiddleware } = require('../middleware/telegramAuth');
 const { ensureUser, updateActivity } = require('../middleware/user.middleware');
 
-// Применяем Telegram auth middleware ко всем роутам
+// ✅ Прокси для скачивания (БЕЗ авторизации - доступен всем)
+router.get('/download-proxy', aiController.downloadProxy);
+
+// Применяем Telegram auth middleware ко всем ОСТАЛЬНЫМ роутам
 // Если APP_MODE=standalone, middleware пропускает запросы
 // Если APP_MODE=telegram, middleware проверяет наличие Telegram initData
 router.use(telegramAuthMiddleware);
@@ -20,10 +23,10 @@ router.use(updateActivity);
 // router.post('/real-esrgan', upload.single('image'), aiController.realESRGAN);
 
 // Kling Elements - генерация видео из изображений
-router.post('/kling-elements', upload.array('images', 5), aiController.klingElements);
+router.post('/kling-elements', upload.array('images', 1), aiController.klingElements);
 
 // Flux Kontext - редактирование изображений
-router.post('/flux-kontext', upload.array('images', 5), aiController.fluxKontext);
+router.post('/flux-kontext', upload.array('images', 1), aiController.fluxKontext);
 
 // Проверка статуса задачи
 router.get('/status/:requestId', aiController.checkStatus);
