@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const ModelSelector = ({ onSelect, appMode, balance = 0 }) => {
+const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
 
   const cards = [
     {
@@ -61,6 +61,16 @@ const ModelSelector = ({ onSelect, appMode, balance = 0 }) => {
     }
   ];
 
+  const handleCardClick = (cardId) => {
+    if (cardId === 'balance' && onBalanceClick) {
+      // Специальная обработка для пополнения баланса
+      onBalanceClick();
+    } else {
+      // Обычная обработка для других карточек
+      onSelect(cardId);
+    }
+  };
+
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px 0 40px 0' }}>
       <section style={{ padding: '0 20px', maxWidth: '1400px', margin: '0 auto' }}>
@@ -73,7 +83,7 @@ const ModelSelector = ({ onSelect, appMode, balance = 0 }) => {
           {cards.map((card) => (
             <div
               key={card.id}
-              onClick={() => onSelect(card.id)}
+              onClick={() => handleCardClick(card.id)}
               style={{
                 backgroundColor: 'white',
                 borderRadius: '20px',

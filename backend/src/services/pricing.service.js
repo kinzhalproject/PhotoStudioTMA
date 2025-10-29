@@ -1,26 +1,60 @@
 /**
- * Сервис для управления ценами на AI услуги
- * Статичные цены без скидок и бонусов
+ * Сервис для управления ценами на AI услуги и пакеты пополнения
  */
 
 class PricingService {
   constructor() {
     // Статичные цены на услуги (в рублях)
-    // Соответствуют ценам из фронтенда
     this.prices = {
       'kling-elements': 135,      // Оживить фото - 135₽
       'flux-kontext': 65,         // Восстановление и оцветление - 65₽
-      'real-esrgan': 65           // Улучшение качества - 65₽ (если используется)
+      'real-esrgan': 65           // Улучшение качества - 65₽
     };
+
+    // ✅ Пакеты пополнения баланса (защищенные на бэкенде)
+    this.topUpPackages = [
+      { 
+        amount: 10, 
+        description: '1 реставрация или 0 оживлений',
+        popular: false
+      },
+      { 
+        amount: 135, 
+        description: '2 реставрации или 1 оживление',
+        popular: false
+      },
+      { 
+        amount: 270, 
+        description: '4 реставрации или 2 оживления',
+        popular: true
+      },
+      { 
+        amount: 405, 
+        description: '6 реставраций или 3 оживления',
+        popular: false
+      }
+    ];
+  }
+
+  /**
+   * Получить пакеты пополнения
+   */
+  getTopUpPackages() {
+    return this.topUpPackages;
+  }
+
+  /**
+   * Проверить, что сумма соответствует одному из пакетов
+   */
+  isValidTopUpAmount(amount) {
+    return this.topUpPackages.some(pkg => pkg.amount === amount);
   }
 
   /**
    * Рассчитать стоимость Kling Elements (оживить фото)
-   * Статичная цена: 135₽
    */
   calculateKlingElements(options = {}) {
     const cost = this.prices['kling-elements'];
-
     return {
       service: 'kling-elements',
       totalCost: cost,
@@ -30,11 +64,9 @@ class PricingService {
 
   /**
    * Рассчитать стоимость Flux Kontext (восстановление и оцветление)
-   * Статичная цена: 65₽
    */
   calculateFluxKontext(options = {}) {
     const cost = this.prices['flux-kontext'];
-
     return {
       service: 'flux-kontext',
       totalCost: cost,
@@ -44,11 +76,9 @@ class PricingService {
 
   /**
    * Рассчитать стоимость Real ESRGAN (улучшение качества)
-   * Статичная цена: 65₽
    */
   calculateRealESRGAN(options = {}) {
     const cost = this.prices['real-esrgan'];
-
     return {
       service: 'real-esrgan',
       totalCost: cost,
@@ -107,12 +137,10 @@ class PricingService {
     if (!this.prices[service]) {
       throw new Error(`Сервис не найден: ${service}`);
     }
-
     this.prices[service] = newPrice;
     console.log(`💰 Цены обновлены для ${service}: ${newPrice}₽`);
     return this.prices[service];
   }
 }
 
-// Экспортируем singleton
 module.exports = new PricingService();

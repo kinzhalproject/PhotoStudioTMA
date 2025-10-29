@@ -170,4 +170,66 @@ const shutdown = () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+// ============= ФУНКЦИЯ ОТПРАВКИ ЧЕКА =============
+/**
+ * Отправить чек об оплате пользователю в Telegram
+ * @param {number} telegramId - ID пользователя в Telegram
+ * @param {Object} payment - Данные платежа от YooKassa
+ * @param {Object} transaction - Транзакция из БД
+ */
+async function sendPaymentReceipt(telegramId, payment, transaction) {
+  try {
+    const amount = parseFloat(payment.amount.value);
+    const createdAt = new Date(payment.createdAt);
+    const paidAt = transaction.paymentData?.paidAt || new Date();
+
+    // Форматируем дату
+    const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const receiptMessage = 
+      `🧾 <b>Чек об оплате</b>\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `💳 <b>Платеж успешно завершен!</b>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `<b>📋 Детали платежа:</b>\n` +
+      `• Сумма: <b>${amount} ₽</b>\n` +
+      `• ID платежа: <code>${payment.id}</code>\n` +
+      `• Описание: ${transaction.description}\n\n` +
+      `<b>🕐 Время:</b>\n` +
+      `• Создан: ${dateFormatter.format(createdAt)}\n` +
+      `• Оплачен: ${dateFormatter.format(paidAt)}\n\n` +
+      `<b>💰 Баланс пополнен на ${amount} ₽</b>\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `<i>Спасибо за использование нашего сервиса! 🎉</i>`;
+
+    await bot.sendMessage(telegramId, receiptMessage, {
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: '🚀 Открыть приложение',
+              web_app: { url: miniAppUrl }
+            }
+          ]
+        ]
+      }
+    });
+
+    console.log(`✅ Чек отправлен пользователю: ${telegramId} на сумму ${amount}₽`);
+
+  } catch (error) {
+    console.error('❌ Ошибка отправки чека в Telegram:', error.message);
+  }
+}
+
+// Экспортируем бота и функцию отправки чека
+bot.sendPaymentReceipt = sendPaymentReceipt;
+
 module.exports = bot;

@@ -1,0 +1,321 @@
+const { YooCheckout } = require('@a2seven/yoo-checkout');
+const crypto = require('crypto');
+
+/**
+ * Сервис для работы с YooKassa (ЮKassa)
+ * Обработка платежей, проверка статусов, webhook
+ */
+class YooKassaService {
+  constructor() {
+    this.shopId = process.env.YOOKASSA_SHOP_ID;
+    this.secretKey = process.env.YOOKASSA_SECRET_KEY;
+    
+    if (!this.shopId || !this.secretKey) {
+      console.warn('⚠️  YooKassa credentials not configured');
+      this.checkout = null;
+    } else {
+      this.checkout = new YooCheckout({
+        shopId: this.shopId,
+        secretKey: this.secretKey
+      });
+      console.log('✅ YooKassa service initialized');
+    }
+    
+    // URL для возврата после оплаты (можно настроить в .env)
+    this.returnUrl = process.env.YOOKASSA_RETURN_URL || process.env.MINI_APP_URL;
+  }
+
+  /**
+   * Проверка, настроен ли сервис
+   */
+  isConfigured() {
+    return this.checkout !== null;
+  }
+
+  /**
+   * Создать платеж
+   * @param {Object} params - Параметры платежа
+   * @param {number} params.amount - Сумма в рублях
+   * @param {string} params.description - Описание платежа
+   * @param {Object} params.metadata - Дополнительные данные (userId, telegramId и т.д.)
+   * @returns {Promise<Object>} - Объект платежа с URL для оплаты
+   */
+  async createPayment({ amount, description, metadata = {} }) {
+    if (!this.isConfigured()) {
+      throw new Error('YooKassa not configured. Check YOOKASSA_SHOP_ID and YOOKASSA_SECRET_KEY in .env');
+    }
+
+    try {
+      // Генерируем уникальный idempotence key для защиты от дублирования
+      const idempotenceKey = crypto.randomUUID();
+
+      console.log('💳 Создание платежа YooKassa:', {
+        amount,
+        description,
+        metadata
+      });
+
+      // Формируем email для чека
+      const customerEmail = metadata.username 
+        ? `${metadata.username}@telegram.user` 
+        : `user${metadata.telegramId}@telegram.user`;
+
+      const payment = await this.checkout.createPayment({
+        amount: {
+          value: parseFloat(amount).toFixed(2), // Сумма должна быть строкой с 2 знаками после запятой
+          currency: 'RUB'
+        },
+        confirmation: {
+          type: 'redirect',
+          return_url: this.returnUrl // URL для возврата после оплаты
+        },
+        capture: true, // Автоматическое списание после подтверждения
+        description: description || 'Пополнение баланса',
+        metadata: {
+          ...metadata,
+          source: 'telegram_miniapp'
+        },
+        // Добавляем чек (receipt) - обязательно по 54-ФЗ
+        receipt: {
+          customer: {
+            email: customerEmail
+          },
+          items: [
+            {
+              description: 'Пополнение баланса сервиса AI обработки фото',
+              quantity: '1',
+              amount: {
+                value: parseFloat(amount).toFixed(2),
+                currency: 'RUB'
+              },
+              vat_code: 1, // НДС 20%
+              payment_mode: 'full_payment',
+              payment_subject: 'service'
+            }
+          ]
+        }
+      }, idempotenceKey);
+
+      console.log('✅ Платеж создан:', {
+        id: payment.id,
+        status: payment.status,
+        confirmationUrl: payment.confirmation?.confirmation_url
+      });
+
+      return {
+        id: payment.id,
+        status: payment.status,
+        amount: payment.amount,
+        confirmationUrl: payment.confirmation?.confirmation_url,
+        createdAt: payment.created_at,
+        metadata: payment.metadata
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка создания платежа YooKassa:', error);
+      
+      if (error.response?.data) {
+        // Ошибка от YooKassa API
+        const errorData = error.response.data;
+        throw new Error(`YooKassa error [${errorData.code}]: ${errorData.description || error.message}`);
+      }
+      
+      throw error;
+    }
+  }
+
+  /**
+   * Получить информацию о платеже
+   * @param {string} paymentId - ID платежа
+   * @returns {Promise<Object>} - Информация о платеже
+   */
+  async getPayment(paymentId) {
+    if (!this.isConfigured()) {
+      throw new Error('YooKassa not configured');
+    }
+
+    try {
+      const payment = await this.checkout.getPayment(paymentId);
+      
+      console.log('📋 Информация о платеже:', {
+        id: payment.id,
+        status: payment.status,
+        amount: payment.amount,
+        paid: payment.paid
+      });
+
+      return {
+        id: payment.id,
+        status: payment.status,
+        amount: payment.amount,
+        paid: payment.paid,
+        createdAt: payment.created_at,
+        metadata: payment.metadata,
+        paymentMethod: payment.payment_method
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка получения информации о платеже:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Отменить платеж
+   * @param {string} paymentId - ID платежа
+   * @returns {Promise<Object>} - Информация об отмененном платеже
+   */
+  async cancelPayment(paymentId) {
+    if (!this.isConfigured()) {
+      throw new Error('YooKassa not configured');
+    }
+
+    try {
+      const idempotenceKey = crypto.randomUUID();
+      const payment = await this.checkout.cancelPayment(paymentId, idempotenceKey);
+      
+      console.log('❌ Платеж отменен:', payment.id);
+      
+      return {
+        id: payment.id,
+        status: payment.status,
+        cancellationDetails: payment.cancellation_details
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка отмены платежа:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Создать возврат средств
+   * @param {string} paymentId - ID платежа
+   * @param {number} amount - Сумма возврата
+   * @returns {Promise<Object>} - Информация о возврате
+   */
+  async createRefund(paymentId, amount) {
+    if (!this.isConfigured()) {
+      throw new Error('YooKassa not configured');
+    }
+
+    try {
+      const idempotenceKey = crypto.randomUUID();
+      
+      const refund = await this.checkout.createRefund({
+        payment_id: paymentId,
+        amount: {
+          value: parseFloat(amount).toFixed(2),
+          currency: 'RUB'
+        }
+      }, idempotenceKey);
+
+      console.log('💸 Возврат создан:', {
+        id: refund.id,
+        status: refund.status,
+        amount: refund.amount
+      });
+
+      return {
+        id: refund.id,
+        status: refund.status,
+        amount: refund.amount,
+        createdAt: refund.created_at
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка создания возврата:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Обработать webhook уведомление от YooKassa
+   * @param {Object} notification - Объект уведомления
+   * @returns {Object} - Обработанные данные платежа
+   */
+  handleWebhook(notification) {
+    try {
+      console.log('🔔 Получено webhook уведомление от YooKassa');
+      
+      const event = notification.event;
+      const payment = notification.object;
+
+      console.log('📋 Webhook детали:', {
+        event,
+        paymentId: payment.id,
+        status: payment.status,
+        amount: payment.amount
+      });
+
+      // Обрабатываем различные события
+      switch (event) {
+        case 'payment.succeeded':
+          console.log('✅ Платеж успешен:', payment.id);
+          break;
+        
+        case 'payment.canceled':
+          console.log('❌ Платеж отменен:', payment.id);
+          break;
+        
+        case 'payment.waiting_for_capture':
+          console.log('⏳ Ожидание подтверждения платежа:', payment.id);
+          break;
+        
+        case 'refund.succeeded':
+          console.log('💸 Возврат выполнен:', payment.id);
+          break;
+        
+        default:
+          console.log('ℹ️  Неизвестное событие:', event);
+      }
+
+      return {
+        event,
+        payment: {
+          id: payment.id,
+          status: payment.status,
+          amount: payment.amount,
+          paid: payment.paid,
+          metadata: payment.metadata,
+          createdAt: payment.created_at
+        }
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка обработки webhook:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Получить список платежей с фильтрами
+   * @param {Object} filters - Фильтры (created_at, status, limit и т.д.)
+   * @returns {Promise<Object>} - Список платежей
+   */
+  async getPaymentList(filters = {}) {
+    if (!this.isConfigured()) {
+      throw new Error('YooKassa not configured');
+    }
+
+    try {
+      const paymentList = await this.checkout.getPaymentList(filters);
+      
+      console.log('📋 Получен список платежей:', {
+        count: paymentList.items?.length || 0
+      });
+
+      return {
+        items: paymentList.items || [],
+        nextCursor: paymentList.next_cursor
+      };
+
+    } catch (error) {
+      console.error('❌ Ошибка получения списка платежей:', error);
+      throw error;
+    }
+  }
+}
+
+// Экспортируем singleton
+module.exports = new YooKassaService();

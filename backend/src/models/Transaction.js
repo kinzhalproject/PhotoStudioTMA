@@ -306,10 +306,22 @@ transactionSchema.statics.getUserStats = async function(userId) {
 // ============= MIDDLEWARE (HOOKS) =============
 // Перед сохранением - валидация
 transactionSchema.pre('save', function(next) {
+  // ✅ Пропускаем валидацию баланса для pending транзакций
+  if (this.status === 'pending') {
+    console.log('⏳ Пропуск валидации баланса для pending транзакции');
+    return next();
+  }
+  
   // Проверка, что balanceAfter = balanceBefore + amount
   if (this.isNew) {
     const expectedBalance = this.balanceBefore + this.amount;
     if (Math.abs(this.balanceAfter - expectedBalance) > 0.01) {
+      console.error('❌ Несоответствие балансов:', {
+        balanceBefore: this.balanceBefore,
+        amount: this.amount,
+        balanceAfter: this.balanceAfter,
+        expected: expectedBalance
+      });
       return next(new Error('Несоответствие балансов: проверьте расчеты'));
     }
   }

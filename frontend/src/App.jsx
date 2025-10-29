@@ -70,8 +70,6 @@ function App() {
 
     const telegram = window.Telegram?.WebApp;
     
-    // Если мы здесь - значит проверка в index.html пройдена
-    // (в telegram режиме блокировка происходит ДО загрузки React)
     if (mode === 'telegram' && telegram) {
       telegram.ready();
       telegram.expand();
@@ -132,6 +130,10 @@ function App() {
     refreshBalance();
   };
 
+  const handleBalanceClick = () => {
+    setSelectedModel('balance');
+  };
+
   const renderComponent = () => {
     switch (selectedModel) {
       case 'kling':
@@ -151,7 +153,7 @@ function App() {
       case 'support':
         return <Support onBack={handleBack} />;
       default:
-        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} />;
+        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} onBalanceClick={handleBalanceClick} />;
     }
   };
 
@@ -191,13 +193,12 @@ function App() {
               display: videoLoaded ? 'block' : 'none'
             }} 
           />
-            {/* Градиентный оверлей: тёмный снизу */}
             <div style={{
               position: 'absolute',
               bottom: 0,
               left: 0,
               right: 0,
-              height: '120px', // высота затемнения у нижнего края
+              height: '120px',
               background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)',
               zIndex: 0
             }} />
@@ -206,12 +207,11 @@ function App() {
             bottom: '20px',
             left: '50%',
             transform: 'translateX(-50%)',
-            // textAlign: 'center',
              whiteSpace: 'nowrap',
             color: 'white',
             textShadow: '2px 2px 6px rgba(0,0,0,0.8)',
             zIndex: 1,
-            maxWidth: '90vw', // оставляем отступы по краям
+            maxWidth: '90vw',
             padding: '0 10px',
             boxSizing: 'border-box'
           }}>
@@ -220,7 +220,7 @@ function App() {
             </h2>
             <p style={{ fontSize: '16px', margin: 0, opacity: 0.9, textAlign: 'center' }}>
               Сохрани драгоценные моменты по-новому!
-            </p>  {/* Один p, закрыт правильно */}
+            </p>
           </div>
         </div>
       )}
@@ -248,7 +248,7 @@ function App() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div 
-                onClick={() => handleModelSelect('balance')}
+                onClick={handleBalanceClick}
                 style={{ 
                   backgroundColor: '#f3e8ff', 
                   color: '#6b21a8', 

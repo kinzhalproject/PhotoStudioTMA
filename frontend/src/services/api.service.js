@@ -134,6 +134,39 @@ class ApiService {
     const response = await this.api.get('/user/stats');
     return response.data;
   }
+  async getPaymentPackages() {
+    const response = await this.api.get('/payment/packages');
+    return response.data;
+  }
+
+  // Создать платеж и получить URL для оплаты
+  async createPayment(amount, description) {
+    const response = await this.api.post('/payment/create', { 
+      amount, 
+      description 
+    });
+    return response.data;
+  }
+
+  // Проверить статус платежа
+  async checkPaymentStatus(paymentId) {
+    const response = await this.api.get(`/payment/status/${paymentId}`);
+    return response.data;
+  }
+
+  // Отменить платеж
+  async cancelPayment(paymentId) {
+    const response = await this.api.post(`/payment/cancel/${paymentId}`);
+    return response.data;
+  }
+
+  // Получить историю платежей
+  async getPaymentHistory(limit = 20, skip = 0) {
+    const response = await this.api.get('/payment/history', {
+      params: { limit, skip }
+    });
+    return response.data;
+  }
 
   // ===== МЕТОДЫ ДЛЯ РАБОТЫ С ОТЗЫВАМИ =====
 
@@ -177,6 +210,63 @@ class ApiService {
   // Toggle helpful (лайк)
   async toggleHelpful(reviewId) {
     const response = await this.api.post(`/reviews/${reviewId}/helpful`);
+    return response.data;
+  }
+
+  // ===== МЕТОДЫ ДЛЯ РАБОТЫ С ПЛАТЕЖАМИ (YOOKASSA) =====
+
+  // Создать платеж и получить URL для оплаты
+  async createPayment(amount, description) {
+    const response = await this.api.post('/payment/create', { 
+      amount, 
+      description 
+    });
+    return response.data;
+  }
+
+  // Проверить статус платежа
+  async checkPaymentStatus(paymentId) {
+    const response = await this.api.get(`/payment/status/${paymentId}`);
+    return response.data;
+  }
+
+  // Отменить платеж
+  async cancelPayment(paymentId) {
+    const response = await this.api.post(`/payment/cancel/${paymentId}`);
+    return response.data;
+  }
+
+  // Получить историю платежей
+  async getPaymentHistory(limit = 20, skip = 0) {
+    const response = await this.api.get('/payment/history', {
+      params: { limit, skip }
+    });
+    return response.data;
+  }
+
+  // ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ =====
+
+  // Универсальный метод GET
+  async get(endpoint, params = {}) {
+    const response = await this.api.get(endpoint, { params });  
+    return response.data;
+  }
+
+  // Универсальный метод POST
+  async post(endpoint, data = {}) {
+    const response = await this.api.post(endpoint, data);
+    return response.data;
+  }
+
+  // Универсальный метод PUT
+  async put(endpoint, data = {}) {
+    const response = await this.api.put(endpoint, data);
+    return response.data;
+  }
+
+  // Универсальный метод DELETE
+  async delete(endpoint) {
+    const response = await this.api.delete(endpoint);
     return response.data;
   }
 }
