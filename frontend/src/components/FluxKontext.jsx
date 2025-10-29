@@ -207,7 +207,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             onBalanceUpdate(0, response.balance);
           }
         }
-        tg?.showAlert('✅ Изображение успешно обработано!');
+        tg?.showAlert('✅ Изображение успешно обработано!.\n\n📥 Не забудьте скачать результат, чтобы не потерять его.');
+       
       } else {
         // Возвращаем баланс обратно при ошибке
         setBalance(previousBalance);
@@ -294,7 +295,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               gap: '8px'
             }}>
               <Wand2 style={{ width: '28px', height: '28px', color: '#A78BFA' }} />
-              Реставратор
+              Измени изображение!
             </h2>
             <p style={{
               fontSize: '14px',

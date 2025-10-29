@@ -38,7 +38,7 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
     {
       id: 'reviews',
       name: 'Отзывы Пользователей',
-      description: '💬 Анна М.: "Невероятный сервис!"\n💬 Дмитрий К.: "Использую для работы"\n💬 Елена В.: "Отличное качество"',
+      description: '',
       icon: '⭐',
       color: '#eab308',
       badge: '4.9/5'

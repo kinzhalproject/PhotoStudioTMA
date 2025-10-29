@@ -204,7 +204,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             onBalanceUpdate(0, response.balance);
           }
         }
-        tg?.showAlert('✅ Видео успешно сгенерировано!');
+        tg?.showAlert('✅ Видео успешно сгенерировано!\n\n 📥 Не забудьте скачать результат, чтобы не потерять его.');
       } else {
         // Возвращаем баланс обратно при ошибке
         setBalance(previousBalance);

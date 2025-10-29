@@ -77,7 +77,7 @@ const Support = ({ onBack }) => {
           </p>
           
           <a 
-            href="https://t.me/support_bot" 
+            href="https://t.me/Zhivie_photosp_bot" 
             target="_blank" 
             rel="noopener noreferrer"
             style={{
