@@ -12,7 +12,7 @@ class ReviewController {
         sortBy = 'createdAt'
       } = req.query;
 
-      // Получаем публичные одобренные отзывы
+      // ✅ Получаем только одобренные публичные отзывы
       const publicQuery = { status: 'approved', isPublic: true };
       if (service && service !== 'general' && service !== 'both') {
         publicQuery.service = service;
@@ -24,29 +24,17 @@ class ReviewController {
         .skip(parseInt(skip))
         .lean();
       
-      // Если пользователь авторизован, добавляем его pending отзывы
+      // Если пользователь авторизован, добавляем метки canEdit и canDelete
       if (req.user) {
-        const userPendingReviews = await Review.find({
-          userId: req.user._id,
-          status: 'pending'
-        })
-        .sort({ createdAt: -1 })
-        .lean();
+        const adminTelegramIds = process.env.ADMIN_TELEGRAM_IDS
+          ? process.env.ADMIN_TELEGRAM_IDS.split(',').map(id => parseInt(id.trim()))
+          : [];
+        const isAdmin = adminTelegramIds.includes(req.user.telegramId);
         
-        // Добавляем маркер для pending отзывов и canEdit
-        const markedPendingReviews = userPendingReviews.map(review => ({
-          ...review,
-          isPending: true,
-          canEdit: true
-        }));
-        
-        // Объединяем списки
-        reviews = [...markedPendingReviews, ...reviews];
-        
-        // Добавляем canEdit для отзывов текущего пользователя
         reviews = reviews.map(review => ({
           ...review,
-          canEdit: review.userId.toString() === req.user._id.toString()
+          canEdit: review.userId.toString() === req.user._id.toString(),
+          canDelete: isAdmin // Только админы могут удалять
         }));
       }
 
@@ -88,6 +76,15 @@ class ReviewController {
           error: 'Рейтинг должен быть от 1 до 5' 
         });
       }
+      //BadReview
+      // ✅ Автоматически отклоняем отзывы с рейтингом 3 и ниже
+      if (rating <= 3) {
+        console.log(`🚫 Отзыв с низким рейтингом автоматически отклонен: ${rating}⭐ | User: ${user.telegramId}`);
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Спасибо за отзыв! ⭐' 
+        });
+      }
 
       if (text.length < 10 || text.length > 1000) {
         return res.status(400).json({ 
@@ -114,7 +111,7 @@ class ReviewController {
         userName = `User${user.telegramId}`;
       }
 
-      // Создаем отзыв
+      // ✅ Создаем отзыв СРАЗУ ОДОБРЕННЫМ (без модерации)
       const review = await Review.create({
         userId: user._id,
         telegramId: user.telegramId,
@@ -122,19 +119,20 @@ class ReviewController {
         rating: parseInt(rating),
         text: text.trim(),
         service: service || 'general',
-        status: 'pending',
+        status: 'approved', // ✅ Сразу одобрен
+        isPublic: true,     // ✅ Сразу публичный
         metadata: {
           platform: req.headers['user-agent'] || 'unknown',
           ipAddress: req.ip || req.connection.remoteAddress
         }
       });
 
-      console.log(`📝 Новый отзыв создан: ${review._id} | ${rating}⭐ | ${user.telegramId}`);
+      console.log(`📝 Новый отзыв создан и одобрен: ${review._id} | ${rating}⭐ | ${user.telegramId}`);
 
       res.status(201).json({
         success: true,
         review,
-        message: 'Отзыв отправлен на модерацию'
+        message: 'Спасибо за отзыв! ⭐'
       });
     } catch (error) {
       console.error('Error creating review:', error);
@@ -179,7 +177,7 @@ class ReviewController {
     }
   }
 
-  // Удалить отзыв (только для админа)
+  // ✅ Удалить отзыв (ТОЛЬКО ДЛЯ АДМИНОВ)
   async deleteReview(req, res) {
     try {
       const { reviewId } = req.params;
@@ -194,7 +192,7 @@ class ReviewController {
         return res.status(403).json({
           success: false,
           error: 'Access denied',
-          message: 'Требуются права администратора'
+          message: 'Требуются права администратора для удаления отзывов'
         });
       }
 
@@ -208,9 +206,11 @@ class ReviewController {
 
       await review.deleteOne();
 
+      console.log(`🗑️ Отзыв удален администратором: ${reviewId} | Admin: ${user.telegramId}`);
+
       res.json({
         success: true,
-        message: 'Review deleted successfully'
+        message: 'Отзыв удален'
       });
     } catch (error) {
       console.error('Error deleting review:', error);
@@ -218,44 +218,83 @@ class ReviewController {
     }
   }
 
-  // Обновить отзыв (только для админа)
+  // ✅ Обновить отзыв (для владельца отзыва или админа)
   async updateReview(req, res) {
     try {
       const { reviewId } = req.params;
       const { rating, text, service } = req.body;
       const user = req.user;
 
-      // Проверяем права администратора
-      const adminTelegramIds = process.env.ADMIN_TELEGRAM_IDS
-        ? process.env.ADMIN_TELEGRAM_IDS.split(',').map(id => parseInt(id.trim()))
-        : [];
-
-      if (!adminTelegramIds.includes(user.telegramId)) {
-        return res.status(403).json({
-          success: false,
-          error: 'Access denied',
-          message: 'Требуются права администратора'
-        });
-      }
-
       const review = await Review.findById(reviewId);
       if (!review) {
         return res.status(404).json({
           success: false,
-          error: 'Review not found'
+          error: 'Отзыв не найден'
         });
       }
 
-      // Обновляем поля
-      if (rating !== undefined) review.rating = parseInt(rating);
-      if (text !== undefined) review.text = text.trim();
-      if (service !== undefined) review.service = service;
+      // Проверяем права администратора
+      const adminTelegramIds = process.env.ADMIN_TELEGRAM_IDS
+        ? process.env.ADMIN_TELEGRAM_IDS.split(',').map(id => parseInt(id.trim()))
+        : [];
+      const isAdmin = adminTelegramIds.includes(user.telegramId);
+
+      // ✅ Разрешаем редактировать владельцу отзыва или админу
+      if (review.userId.toString() !== user._id.toString() && !isAdmin) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied',
+          message: 'Вы можете редактировать только свои отзывы'
+        });
+      }
+
+      // Валидация
+      if (rating !== undefined) {
+        if (rating < 1 || rating > 5) {
+          return res.status(400).json({
+            success: false,
+            error: 'Рейтинг должен быть от 1 до 5'
+          });
+        }
+        //BadReview
+        // ✅ Автоматически отклоняем отзывы с рейтингом 3 и ниже
+        if (rating <= 3) {
+          console.log(`🚫 Попытка изменить рейтинг на низкий: ${rating}⭐ | User: ${user.telegramId}`);
+          return res.status(400).json({ 
+            success: false, 
+            error: 'Спасибо за отзыв! ⭐' 
+          });
+        }
+        
+        review.rating = parseInt(rating);
+      }
+
+      if (text !== undefined) {
+        const trimmedText = text.trim();
+        if (trimmedText.length < 10 || trimmedText.length > 1000) {
+          return res.status(400).json({
+            success: false,
+            error: 'Текст отзыва должен быть от 10 до 1000 символов'
+          });
+        }
+        review.text = trimmedText;
+      }
+
+      if (service !== undefined) {
+        review.service = service;
+      }
+
+      // ✅ Без модерации - отзыв остается публичным
+      review.status = 'approved';
+      review.isPublic = true;
 
       await review.save();
 
+      console.log(`✏️ Отзыв обновлен: ${reviewId} | User: ${user.telegramId}`);
+
       res.json({
         success: true,
-        message: 'Review updated successfully',
+        message: 'Отзыв обновлен! ⭐',
         review
       });
     } catch (error) {

@@ -77,7 +77,7 @@ const Support = ({ onBack }) => {
           </p>
           
           <a 
-            href="https://t.me/Zhivie_photosp_bot" 
+            href={process.env.REACT_APP_TELEGRAM_BOT_NAME}
             target="_blank" 
             rel="noopener noreferrer"
             style={{

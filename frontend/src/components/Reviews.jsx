@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Star, Calendar, Trash2, Edit2, Send, X, Check } from 'lucide-react';
+import { ArrowLeft, Star, ThumbsUp, Edit, Trash2, Send, X } from 'lucide-react';
 import apiService from '../services/api.service';
 
 const Reviews = ({ onBack }) => {
@@ -22,101 +22,169 @@ const Reviews = ({ onBack }) => {
   const loadReviews = async () => {
     try {
       setLoading(true);
-      const data = await apiService.getPublicReviews({ limit: 50 });
-      setReviews(data.reviews || []);
+      const response = await apiService.getPublicReviews({ limit: 50 });
+      if (response.success) {
+        setReviews(response.reviews || []);
+      }
     } catch (error) {
-      console.error('Ошибка загрузки отзывов:', error);
-      setReviews([]);
+      console.error('Error loading reviews:', error);
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert('Ошибка загрузки отзывов');
+      } else {
+        alert('Ошибка загрузки отзывов');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    if (isSubmitting) return;
-    if (formData.text.trim().length < 10) return;
-    
+    if (!formData.text || formData.text.length < 10) {
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert('Отзыв должен содержать минимум 10 символов');
+      } else {
+        alert('Отзыв должен содержать минимум 10 символов');
+      }
+      return;
+    }
+    //BadReview
+    // ✅ Проверка рейтинга на фронтенде
+    if (formData.rating < 4) {
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert('Спасибо за отзыв! ⭐');
+      } else {
+        alert('Спасибо за отзыв! ⭐');
+      }
+      return;
+    }
+
     setIsSubmitting(true);
-    
+
     try {
-      await apiService.createReview({
-        rating: formData.rating,
-        text: formData.text.trim(),
-        service: formData.service
-      });
+      const response = await apiService.createReview(formData);
       
-      setFormData({
-        rating: 5,
-        text: '',
-        service: 'both'
-      });
-      
-      await loadReviews();
-      
-      alert('✅ Отзыв отправлен на модерацию!');
+      if (response.success) {
+        const tg = window.Telegram?.WebApp;
+        if (tg && tg.showAlert) {
+          tg.showAlert('✅ Спасибо за отзыв! ⭐');
+        } else {
+          alert('✅ Спасибо за отзыв! ⭐');
+        }
+        
+        setFormData({ rating: 5, text: '', service: 'both' });
+        await loadReviews();
+      }
     } catch (error) {
       console.error('Error submitting review:', error);
-      alert('❌ ' + (error.response?.data?.error || 'Ошибка при отправке отзыва'));
+      const errorMessage = error.response?.data?.error || 'Ошибка отправки отзыва';
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert(errorMessage);
+      } else {
+        alert(errorMessage);
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleToggleHelpful = async (reviewId) => {
-    try {
-      await apiService.toggleHelpful(reviewId);
-      await loadReviews();
-    } catch (error) {
-      console.error('Ошибка:', error);
-    }
-  };
-
   const handleDeleteReview = async (reviewId) => {
-    if (!window.confirm('Вы уверены, что хотите удалить этот отзыв?')) {
-      return;
-    }
+    const tg = window.Telegram?.WebApp;
+    
+    // Подтверждение удаления
+    const confirmed = tg && tg.showConfirm 
+      ? await new Promise(resolve => {
+          tg.showConfirm('Вы уверены, что хотите удалить этот отзыв?', resolve);
+        })
+      : window.confirm('Вы уверены, что хотите удалить этот отзыв?');
+
+    if (!confirmed) return;
 
     try {
-      await apiService.deleteReview(reviewId);
-      alert('✅ Отзыв удален');
-      await loadReviews();
+      const response = await apiService.deleteReview(reviewId);
+      
+      if (response.success) {
+        if (tg && tg.showAlert) {
+          tg.showAlert('✅ Отзыв удален');
+        } else {
+          alert('✅ Отзыв удален');
+        }
+        await loadReviews();
+      }
     } catch (error) {
       console.error('Error deleting review:', error);
-      alert('❌ Ошибка при удалении отзыва');
+      const errorMessage = error.response?.data?.message || 'Ошибка удаления отзыва';
+      if (tg && tg.showAlert) {
+        tg.showAlert(errorMessage);
+      } else {
+        alert(errorMessage);
+      }
     }
   };
 
   const handleEditReview = (review) => {
     setEditingReview({
-      id: review._id,
-      rating: review.rating,
-      text: review.text,
-      service: review.service
+      ...review,
+      originalRating: review.rating,
+      originalText: review.text,
+      originalService: review.service
     });
   };
 
   const handleUpdateReview = async () => {
-    if (!editingReview || editingReview.text.trim().length < 10) {
-      alert('Отзыв должен содержать минимум 10 символов');
+    if (!editingReview.text || editingReview.text.length < 10) {
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert('Отзыв должен содержать минимум 10 символов');
+      } else {
+        alert('Отзыв должен содержать минимум 10 символов');
+      }
+      return;
+    }
+    //BadReview
+    // ✅ Проверка рейтинга на фронтенде
+    if (editingReview.rating < 4) {
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert('Спасибо за отзыв! ⭐');
+      } else {
+        alert('Спасибо за отзыв! ⭐');
+      }
       return;
     }
 
     try {
-      await apiService.updateReview(editingReview.id, {
+      const response = await apiService.updateReview(editingReview._id, {
         rating: editingReview.rating,
-        text: editingReview.text.trim(),
+        text: editingReview.text,
         service: editingReview.service
       });
       
-      setEditingReview(null);
-      alert('✅ Отзыв обновлен');
-      await loadReviews();
+      if (response.success) {
+        const tg = window.Telegram?.WebApp;
+        if (tg && tg.showAlert) {
+          tg.showAlert(response.message || '✅ Отзыв обновлен');
+        } else {
+          alert(response.message || '✅ Отзыв обновлен');
+        }
+        
+        setEditingReview(null);
+        await loadReviews();
+      }
     } catch (error) {
       console.error('Error updating review:', error);
-      alert('❌ Ошибка при обновлении отзыва');
+      const errorMessage = error.response?.data?.error || 'Ошибка обновления отзыва';
+      const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert(errorMessage);
+      } else {
+        alert(errorMessage);
+      }
     }
   };
 
@@ -133,22 +201,24 @@ const Reviews = ({ onBack }) => {
 
   const getServiceName = (service) => {
     const serviceNames = {
-      'kling': 'Оживление фото',
-      'kling-elements': 'Оживление фото',
-      'flux': 'Реставрация фото',
-      'flux-kontext': 'Реставрация фото',
-      'both': 'Оба сервиса',
-      'general': 'Общий отзыв'
+      'general': 'Общие впечатления',
+      'kling-elements': 'Оживить фото',
+      'flux-kontext': 'Восстановление фото',
+      'real-esrgan': 'Улучшение качества',
+      'kling': 'Оживить фото',
+      'flux': 'Восстановление фото',
+      'both': 'Все сервисы'
     };
     return serviceNames[service] || service;
   };
 
   const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
+    return new Date(dateString).toLocaleDateString('ru-RU', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     });
   };
 
@@ -158,13 +228,9 @@ const Reviews = ({ onBack }) => {
   };
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', 
-      padding: '20px',
-      overflowX: 'hidden'
-    }}>
-      <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+        {/* Header */}
         <button
           onClick={onBack}
           style={{
@@ -195,138 +261,132 @@ const Reviews = ({ onBack }) => {
           Назад
         </button>
 
+        <div style={{ textAlign: 'center', marginBottom: '60px' }}>
+          <h1 style={{ fontSize: '42px', fontWeight: 'bold', color: '#1f2937', marginBottom: '16px' }}>
+            ⭐ Отзывы пользователей
+          </h1>
+          <p style={{ color: '#6b7280', fontSize: '18px' }}>
+            Поделитесь своим опытом использования сервиса
+          </p>
+        </div>
+
+        {/* Форма добавления отзыва */}
         <div style={{
           backgroundColor: 'white',
           borderRadius: '20px',
           boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
           padding: '40px',
-          marginBottom: '60px',
-          border: '2px solid #e5e7eb'
+          marginBottom: '40px'
         }}>
-          <h2 style={{ 
-            fontSize: '28px', 
-            fontWeight: 'bold', 
-            color: '#1f2937', 
-            marginBottom: '32px', 
-            textAlign: 'center',
-            wordWrap: 'break-word'
-          }}>
-            Поделитесь вашим отзывом
+          <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#1f2937', marginBottom: '24px' }}>
+            📝 Оставить отзыв
           </h2>
           
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '24px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                Оценка *
-              </label>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', gap: '4px', cursor: 'pointer' }}>
-                  {[1, 2, 3, 4, 5].map(i => (
-                    <Star
-                      key={i}
-                      onClick={() => setFormData({ ...formData, rating: i })}
-                      fill={i <= formData.rating ? '#eab308' : 'none'}
-                      stroke={i <= formData.rating ? '#eab308' : '#D1D5DB'}
-                      style={{ width: '32px', height: '32px', cursor: 'pointer' }}
-                    />
-                  ))}
-                </div>
-                <span style={{ color: '#6b7280', fontWeight: '600', fontSize: '18px' }}>{formData.rating}/5</span>
-              </div>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                Какой сервис использовали?
+          <form onSubmit={handleSubmit}>
+            {/* Выбор сервиса */}
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
+                О каком сервисе отзыв?
               </label>
               <select
                 value={formData.service}
                 onChange={(e) => setFormData({ ...formData, service: e.target.value })}
                 style={{
                   width: '100%',
-                  padding: '12px 16px',
+                  padding: '14px 18px',
+                  fontSize: '16px',
                   borderRadius: '12px',
                   border: '2px solid #e5e7eb',
-                  fontSize: '16px',
-                  fontFamily: 'inherit',
+                  backgroundColor: 'white',
                   cursor: 'pointer',
-                  transition: 'border-color 0.3s',
-                  boxSizing: 'border-box'
+                  transition: 'all 0.3s'
                 }}
-                onFocus={(e) => e.target.style.borderColor = '#a855f7'}
-                onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
               >
-                <option value="kling">Оживление фото</option>
-                <option value="flux">Реставрация фото</option>
-                <option value="both">Оба сервиса</option>
+                <option value="both">🎯 Все сервисы</option>
+                <option value="kling-elements">🎬 Оживить фото</option>
+                <option value="flux-kontext">🎨 Восстановление фото</option>
               </select>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                Ваш отзыв * (минимум 10 символов)
+            {/* Рейтинг */}
+            <div style={{ marginBottom: '24px' }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '12px'
+                }}
+              >
+                Ваша оценка
+              </label>
+
+              <div style={{ display: 'flex', gap: '12px' }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    onClick={() => setFormData({ ...formData, rating: star })}
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      fill: star <= formData.rating ? '#fbbf24' : 'transparent',
+                      color: star <= formData.rating ? '#fbbf24' : '#d1d5db'
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Текст отзыва */}
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
+                Ваш отзыв (минимум 10 символов)
               </label>
               <textarea
                 value={formData.text}
                 onChange={(e) => setFormData({ ...formData, text: e.target.value })}
-                placeholder="Поделитесь своим мнением о нашем сервисе..."
+                placeholder="Расскажите о вашем опыте использования сервиса..."
+                rows={5}
                 style={{
                   width: '100%',
-                  minHeight: '150px',
-                  padding: '16px',
+                  padding: '14px 18px',
+                  fontSize: '16px',
                   borderRadius: '12px',
                   border: '2px solid #e5e7eb',
-                  fontSize: '16px',
-                  fontFamily: 'inherit',
                   resize: 'vertical',
-                  transition: 'border-color 0.3s',
-                  boxSizing: 'border-box'
+                  fontFamily: 'inherit',
+                  transition: 'all 0.3s'
                 }}
-                onFocus={(e) => e.target.style.borderColor = '#a855f7'}
-                onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
               />
-              <div style={{ 
-                fontSize: '14px', 
-                color: formData.text.length < 10 ? '#ef4444' : '#10b981',
-                marginTop: '4px'
-              }}>
-                {formData.text.length}/1000 символов {formData.text.length < 10 && `(минимум 10)`}
+              <div style={{ fontSize: '14px', color: '#6b7280', marginTop: '8px' }}>
+                {formData.text.length} / 1000 символов
               </div>
             </div>
 
+            {/* Кнопка отправки */}
             <button
               type="submit"
-              disabled={isSubmitting || formData.text.trim().length < 10}
+              disabled={isSubmitting || !formData.text || formData.text.length < 10}
               style={{
+                width: '100%',
+                background: (isSubmitting || !formData.text || formData.text.length < 10) 
+                  ? '#9ca3af' 
+                  : 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
+                color: 'white',
+                padding: '16px',
+                borderRadius: '12px',
+                fontWeight: '700',
+                fontSize: '18px',
+                border: 'none',
+                cursor: (isSubmitting || !formData.text || formData.text.length < 10) ? 'not-allowed' : 'pointer',
+                transition: 'all 0.3s',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '8px',
-                width: '100%',
-                background: (isSubmitting || formData.text.trim().length < 10) 
-                  ? '#d1d5db' 
-                  : 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '16px 32px',
-                fontSize: '18px',
-                fontWeight: '700',
-                cursor: (isSubmitting || formData.text.trim().length < 10) ? 'not-allowed' : 'pointer',
-                transition: 'all 0.3s',
-                opacity: (isSubmitting || formData.text.trim().length < 10) ? 0.6 : 1
-              }}
-              onMouseEnter={(e) => {
-                if (!isSubmitting && formData.text.trim().length >= 10) {
-                  e.target.style.transform = 'translateY(-2px)';
-                  e.target.style.boxShadow = '0 8px 16px rgba(168, 85, 247, 0.4)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isSubmitting && formData.text.trim().length >= 10) {
-                  e.target.style.transform = 'translateY(0)';
-                  e.target.style.boxShadow = 'none';
-                }
+                gap: '10px'
               }}
             >
               <Send style={{ width: '20px', height: '20px' }} />
@@ -335,315 +395,258 @@ const Reviews = ({ onBack }) => {
           </form>
         </div>
 
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#6b7280', fontSize: '18px' }}>
-            Загрузка отзывов...
-          </div>
-        ) : reviews.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#6b7280', fontSize: '18px' }}>
-            Пока нет отзывов. Будьте первым!
-          </div>
-        ) : (
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 350px), 1fr))', 
-            gap: '24px', 
-            marginBottom: '60px' 
-          }}>
-            {reviews.map((review) => (
-              <div
-                key={review._id}
-                style={{
-                  backgroundColor: 'white',
-                  borderRadius: '20px',
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                  padding: '24px',
-                  border: review.isPending ? '2px solid #fbbf24' : '2px solid #e5e7eb',
-                  transition: 'all 0.3s',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  wordWrap: 'break-word',
-                  overflowWrap: 'break-word'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = review.isPending ? '#f59e0b' : '#a855f7';
-                  e.currentTarget.style.transform = 'translateY(-4px)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = review.isPending ? '#fbbf24' : '#e5e7eb';
-                  e.currentTarget.style.transform = 'translateY(0)';
-                }}
-              >
-                {review.isPending && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '12px',
-                    right: '12px',
-                    backgroundColor: '#fef3c7',
-                    color: '#92400e',
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontWeight: '600'
-                  }}>
-                    На модерации
-                  </div>
-                )}
-                
-                {editingReview && editingReview.id === review._id ? (
-                  <div style={{ display: 'grid', gap: '16px' }}>
+        {/* Список отзывов */}
+        <div>
+          <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#1f2937', marginBottom: '24px', textAlign: 'center' }}>
+            💬 Все отзывы ({reviews.length})
+          </h2>
+
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px' }}>
+              <p style={{ fontSize: '18px', color: '#6b7280' }}>Загрузка отзывов...</p>
+            </div>
+          ) : reviews.length === 0 ? (
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '20px',
+              padding: '60px 40px',
+              textAlign: 'center',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.12)'
+            }}>
+              <p style={{ fontSize: '48px', marginBottom: '16px' }}>📭</p>
+              <p style={{ fontSize: '20px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                Пока нет отзывов
+              </p>
+              <p style={{ fontSize: '16px', color: '#6b7280' }}>
+                Станьте первым, кто оставит отзыв о нашем сервисе!
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {reviews.map((review) => (
+                <div
+                  key={review._id}
+                  style={{
+                    backgroundColor: 'white',
+                    borderRadius: '20px',
+                    padding: '32px',
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                    position: 'relative'
+                  }}
+                >
+                  {editingReview && editingReview._id === review._id ? (
+                    // Режим редактирования
                     <div>
-                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                        Оценка
-                      </label>
-                      <div style={{ display: 'flex', gap: '4px' }}>
-                        {[1, 2, 3, 4, 5].map(i => (
-                          <Star
-                            key={i}
-                            onClick={() => setEditingReview({ ...editingReview, rating: i })}
-                            fill={i <= editingReview.rating ? '#eab308' : 'none'}
-                            stroke={i <= editingReview.rating ? '#eab308' : '#D1D5DB'}
-                            style={{ width: '24px', height: '24px', cursor: 'pointer' }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                        Текст отзыва
-                      </label>
-                      <textarea
-                        value={editingReview.text}
-                        onChange={(e) => setEditingReview({ ...editingReview, text: e.target.value })}
-                        style={{
-                          width: '100%',
-                          minHeight: '100px',
-                          padding: '12px',
-                          borderRadius: '8px',
-                          border: '2px solid #e5e7eb',
-                          fontSize: '14px',
-                          fontFamily: 'inherit',
-                          resize: 'vertical',
-                          boxSizing: 'border-box'
-                        }}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button
-                        onClick={handleUpdateReview}
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                          padding: '10px 16px',
-                          backgroundColor: '#10b981',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <Check style={{ width: '16px', height: '16px' }} />
-                        Сохранить
-                      </button>
-                      <button
-                        onClick={handleCancelEdit}
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                          padding: '10px 16px',
-                          backgroundColor: '#6b7280',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <X style={{ width: '16px', height: '16px' }} />
-                        Отмена
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '16px' }}>
-                      <div style={{ fontSize: '40px', lineHeight: '1', flexShrink: 0 }}>👤</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ marginBottom: '8px' }}>
-                          <div style={{ 
-                            fontWeight: 'bold', 
-                            color: '#1f2937', 
-                            fontSize: '18px',
-                            wordBreak: 'break-word',
-                            marginBottom: '4px'
-                          }}>
-                            {review.userName || 'Пользователь'}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: '#6b7280' }}>
-                            <Calendar style={{ width: '14px', height: '14px', flexShrink: 0 }} />
-                            {formatDate(review.createdAt)}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: '3px', marginBottom: '8px' }}>
-                          {[...Array(5)].map((_, i) => (
+                      <div style={{ marginBottom: '20px' }}>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          Оценка
+                        </label>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          {[1, 2, 3, 4, 5].map((star) => (
                             <Star
-                              key={i}
-                              style={{ width: '16px', height: '16px' }}
-                              fill={i < review.rating ? "#eab308" : "none"}
-                              stroke={i < review.rating ? "#eab308" : "#D1D5DB"}
+                              key={star}
+                              onClick={() => setEditingReview({ ...editingReview, rating: star })}
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                cursor: 'pointer',
+                                fill: star <= editingReview.rating ? '#fbbf24' : 'transparent',
+                                color: star <= editingReview.rating ? '#fbbf24' : '#d1d5db'
+                              }}
                             />
                           ))}
                         </div>
-                        <div style={{
-                          backgroundColor: '#f3f4f6',
-                          color: '#4b5563',
-                          padding: '4px 10px',
-                          borderRadius: '10px',
-                          fontSize: '11px',
-                          fontWeight: '600',
-                          display: 'inline-block'
-                        }}>
-                          {getServiceName(review.service)}
-                        </div>
+                      </div>
+
+                      <div style={{ marginBottom: '20px' }}>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          Текст отзыва
+                        </label>
+                        <textarea
+                          value={editingReview.text}
+                          onChange={(e) => setEditingReview({ ...editingReview, text: e.target.value })}
+                          rows={4}
+                          style={{
+                            width: '100%',
+                            padding: '12px',
+                            fontSize: '16px',
+                            borderRadius: '12px',
+                            border: '2px solid #e5e7eb',
+                            resize: 'vertical',
+                            fontFamily: 'inherit'
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '12px' }}>
+                        <button
+                          onClick={handleUpdateReview}
+                          style={{
+                            flex: 1,
+                            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                            color: 'white',
+                            padding: '12px',
+                            borderRadius: '12px',
+                            fontWeight: '600',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '8px'
+                          }}
+                        >
+                          <Send style={{ width: '16px', height: '16px' }} />
+                          Сохранить
+                        </button>
+                        <button
+                          onClick={handleCancelEdit}
+                          style={{
+                            flex: 1,
+                            background: '#ef4444',
+                            color: 'white',
+                            padding: '12px',
+                            borderRadius: '12px',
+                            fontWeight: '600',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '8px'
+                          }}
+                        >
+                          <X style={{ width: '16px', height: '16px' }} />
+                          Отмена
+                        </button>
                       </div>
                     </div>
-                    <p style={{ 
-                      color: '#374151', 
-                      lineHeight: '1.6', 
-                      fontSize: '15px', 
-                      marginBottom: '12px',
-                      wordBreak: 'break-word',
-                      overflowWrap: 'break-word',
-                      whiteSpace: 'pre-wrap'
-                    }}>
-                      {expandedReviews[review._id] || review.text.length <= 150 
-                        ? review.text 
-                        : truncateText(review.text, 150)}
-                    </p>
-                    {review.text.length > 150 && (
-                      <button
-                        onClick={() => toggleExpandReview(review._id)}
-                        style={{
-                          backgroundColor: 'transparent',
-                          border: 'none',
-                          color: '#a855f7',
-                          cursor: 'pointer',
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          padding: '0',
-                          marginBottom: '12px'
-                        }}
-                      >
-                        {expandedReviews[review._id] ? 'Скрыть' : 'Читать далее'}
-                      </button>
-                    )}
-                    {review.adminResponse && review.adminResponse.text && (
-                      <div style={{
-                        backgroundColor: '#f0f9ff',
-                        border: '1px solid #bae6fd',
-                        borderRadius: '12px',
-                        padding: '12px',
-                        marginBottom: '12px',
-                        wordBreak: 'break-word'
-                      }}>
-                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#0284c7', marginBottom: '4px' }}>
-                          Ответ администратора:
+                  ) : (
+                    // Обычный режим просмотра
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '16px' }}>
+                        <div>
+                          <div style={{ fontWeight: '700', fontSize: '18px', color: '#1f2937', marginBottom: '4px' }}>
+                            {review.userName}
+                          </div>
+                          <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                            {formatDate(review.createdAt)}
+                          </div>
                         </div>
-                        <div style={{ fontSize: '14px', color: '#334155', whiteSpace: 'pre-wrap' }}>
-                          {review.adminResponse.text}
+                        
+                        {/* Кнопки редактирования и удаления */}
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          {review.canEdit && (
+                            <button
+                              onClick={() => handleEditReview(review)}
+                              style={{
+                                background: '#f3f4f6',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '8px 12px',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                transition: 'all 0.3s'
+                              }}
+                              onMouseEnter={(e) => e.target.style.background = '#e5e7eb'}
+                              onMouseLeave={(e) => e.target.style.background = '#f3f4f6'}
+                            >
+                              <Edit style={{ width: '16px', height: '16px', color: '#6b7280' }} />
+                            </button>
+                          )}
+                          
+                          {/* ✅ Кнопка удаления ТОЛЬКО для админов */}
+                          {review.canDelete && (
+                            <button
+                              onClick={() => handleDeleteReview(review._id)}
+                              style={{
+                                background: '#fee2e2',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '8px 12px',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                transition: 'all 0.3s'
+                              }}
+                              onMouseEnter={(e) => e.target.style.background = '#fecaca'}
+                              onMouseLeave={(e) => e.target.style.background = '#fee2e2'}
+                            >
+                              <Trash2 style={{ width: '16px', height: '16px', color: '#dc2626' }} />
+                            </button>
+                          )}
                         </div>
                       </div>
-                    )}
-                    {review.canEdit && (
-                      <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                        <button
-                          onClick={() => handleEditReview(review)}
-                          style={{
-                            flex: 1,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            padding: '8px 12px',
-                            backgroundColor: '#3b82f6',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '8px',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          <Edit2 style={{ width: '14px', height: '14px' }} />
-                          Изменить
-                        </button>
-                        <button
-                          onClick={() => handleDeleteReview(review._id)}
-                          style={{
-                            flex: 1,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            padding: '8px 12px',
-                            backgroundColor: '#ef4444',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '8px',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          <Trash2 style={{ width: '14px', height: '14px' }} />
-                          Удалить
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
 
-        <div style={{
-          background: 'linear-gradient(135deg, #eab308 0%, #f59e0b 100%)',
-          color: 'white',
-          borderRadius: '20px',
-          padding: '40px 20px',
-          textAlign: 'center',
-          overflow: 'hidden'
-        }}>
-          <Star style={{ width: '56px', height: '56px', margin: '0 auto 16px' }} />
-          <h3 style={{ 
-            fontSize: 'clamp(24px, 5vw, 32px)', 
-            fontWeight: 'bold', 
-            marginBottom: '12px',
-            wordWrap: 'break-word',
-            padding: '0 10px'
-          }}>
-            Присоединяйтесь к нам!
-          </h3>
-          <p style={{ 
-            fontSize: 'clamp(16px, 3vw, 20px)', 
-            opacity: 0.9,
-            wordWrap: 'break-word',
-            padding: '0 10px',
-            maxWidth: '600px',
-            margin: '0 auto'
-          }}>
-            Станьте частью нашего сообщества довольных пользователей
-          </p>
+                      {/* Сервис */}
+                      <div style={{
+                        display: 'inline-block',
+                        background: '#f3e8ff',
+                        color: '#7c3aed',
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        marginBottom: '12px'
+                      }}>
+                        {getServiceName(review.service)}
+                      </div>
+
+                      {/* Рейтинг */}
+                      <div style={{ display: 'flex', gap: '4px', marginBottom: '16px' }}>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            style={{
+                              width: '20px',
+                              height: '20px',
+                              fill: star <= review.rating ? '#fbbf24' : 'transparent',
+                              color: star <= review.rating ? '#fbbf24' : '#d1d5db'
+                            }}
+                          />
+                        ))}
+                      </div>
+
+                      {/* Текст отзыва */}
+                      <p style={{
+                        fontSize: '16px',
+                        lineHeight: '1.6',
+                        color: '#374151',
+                        marginBottom: '16px',
+                        whiteSpace: 'pre-wrap'
+                      }}>
+                        {expandedReviews[review._id] || review.text.length <= 150
+                          ? review.text
+                          : truncateText(review.text, 150)}
+                      </p>
+
+                      {/* Кнопка "Показать больше" */}
+                      {review.text.length > 150 && (
+                        <button
+                          onClick={() => toggleExpandReview(review._id)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#a855f7',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            fontSize: '14px',
+                            padding: 0,
+                            marginTop: '8px'
+                          }}
+                        >
+                          {expandedReviews[review._id] ? '▲ Свернуть' : '▼ Показать полностью'}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
