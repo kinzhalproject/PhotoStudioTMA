@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, Heart, FileText, Download } from 'lucide-react';
+import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, FileText, Download } from 'lucide-react';
 
 const AboutService = ({ onBack }) => {
   const features = [
@@ -30,26 +30,68 @@ const AboutService = ({ onBack }) => {
     { icon: <Globe />, number: '24/7', label: 'Круглосуточная работа' }
   ];
 
+  // ✅ Документы в формате PDF
   const documents = [
     {
       title: 'Пользовательское соглашение',
       description: 'Условия использования сервиса',
-      filename: 'terms.docx',
+      filename: 'terms.pdf',
+      url: `${process.env.REACT_APP_API_URL.replace('/api', '')}/documents/terms.pdf`,
       icon: <FileText />
     },
     {
       title: 'Политика конфиденциальности',
       description: 'Защита ваших персональных данных',
-      filename: 'politica.docx',
+      filename: 'politica.pdf',
+      url: `${process.env.REACT_APP_API_URL.replace('/api', '')}/documents/politica.pdf`,
       icon: <Shield />
     }
-    // {
-    //   title: 'Руководство пользователя',
-    //   description: 'Подробная инструкция по работе с сервисом',
-    //   filename: 'user-guide.pdf',
-    //   icon: <FileText />
-    // }
   ];
+
+  // ✅ Обработчик скачивания через downloadFile API
+  const handleDownload = async (doc) => {
+    const tg = window.Telegram?.WebApp;
+    
+    console.log('📄 Попытка скачать документ:', doc.filename);
+    console.log('🔗 URL:', doc.url);
+    
+    try {
+      // ✅ Используем downloadFile API для Telegram
+      if (tg && tg.downloadFile) {
+        console.log('📱 Скачивание через Telegram downloadFile API');
+        
+        tg.downloadFile({
+          url: doc.url,
+          file_name: doc.filename
+        }, (result) => {
+          if (result) {
+            console.log('✅ Файл скачан успешно');
+            if (tg.showAlert) {
+              tg.showAlert('✅ Документ скачан!');
+            }
+          } else {
+            console.log('❌ Скачивание отменено пользователем');
+          }
+        });
+      } else {
+        // ✅ Fallback для веб-версии - просто скачать
+        console.log('🌐 Скачивание в браузере');
+        
+        const link = document.createElement('a');
+        link.href = doc.url;
+        link.download = doc.filename;
+        link.target = '_blank';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (error) {
+      console.error('❌ Ошибка скачивания:', error);
+      
+      // Последний fallback - открыть в новой вкладке
+      window.open(doc.url, '_blank');
+    }
+  };
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
@@ -84,7 +126,6 @@ const AboutService = ({ onBack }) => {
           Назад
         </button>
 
-        
         <div style={{ marginBottom: '60px' }}>
           <h2 style={{ fontSize: '32px', fontWeight: 'bold', color: '#1f2937', textAlign: 'center', marginBottom: '40px' }}>
             Статистика Сервиса
@@ -113,27 +154,23 @@ const AboutService = ({ onBack }) => {
           </div>
         </div>
 
-        
         <div style={{ marginBottom: '40px' }}>
           <h2 style={{ fontSize: '32px', fontWeight: 'bold', color: '#1f2937', textAlign: 'center', marginBottom: '40px' }}>
             Документы
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
             {documents.map((doc, idx) => (
-              <a
+              <div
                 key={idx}
-                href={`../files/${doc.filename}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => handleDownload(doc)}
                 style={{
                   backgroundColor: 'white',
                   borderRadius: '16px',
                   padding: '32px',
                   boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-                  textDecoration: 'none',
                   transition: 'all 0.3s',
                   border: '2px solid transparent',
-                  display: 'block'
+                  cursor: 'pointer'
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'translateY(-4px)';
@@ -174,7 +211,7 @@ const AboutService = ({ onBack }) => {
                     </p>
                   </div>
                 </div>
-              </a>
+              </div>
             ))}
           </div>
         </div>

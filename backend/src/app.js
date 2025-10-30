@@ -1,9 +1,9 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const aiRoutes = require('./routes/ai.routes');
 const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
-const pricingRoutes = require('./routes/pricing.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
 
 const app = express();
@@ -18,7 +18,6 @@ const corsOptions = {
       'https://web.telegram.org'
     ];
     
-    // Разрешаем запросы без origin (например, Postman, мобильные приложения)
     if (!origin) {
       return callback(null, true);
     }
@@ -39,22 +38,57 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// ✅ ВАЖНО: Webhook ПЕРЕД другими routes и БЕЗ middleware авторизации
+app.use('/api/payment/webhook', webhookRoutes);
+
+// Статические файлы для загруженных изображений
+app.use('/uploads', express.static('uploads'));
+
+// ✅ Публичные документы - доступны всем БЕЗ авторизации
+app.use('/documents', express.static(path.join(__dirname, '../public/files'), {
+  setHeaders: (res, filePath) => {
+    const fileName = path.basename(filePath);
+    console.log('📄 Отдача документа:', fileName);
+    
+    // ✅ Устанавливаем правильные MIME-типы для .docx
+    if (filePath.endsWith('.docx')) {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    } else if (filePath.endsWith('.pdf')) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+    } else if (filePath.endsWith('.doc')) {
+      res.setHeader('Content-Type', 'application/msword');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    }
+    
+    // Разрешаем кеширование на 1 день
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    
+    // CORS для прямых запросов
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+}));
+
+console.log('✅ Публичные документы доступны: /documents/');
+
 // Middleware для проверки режима Telegram
-// Если APP_MODE=telegram и запрос не из Mini App - блокируем доступ
 app.use((req, res, next) => {
   const appMode = process.env.APP_MODE;
   
-  // Пропускаем если standalone режим
   if (appMode !== 'telegram') {
     return next();
   }
   
-  // Пропускаем API запросы и статические файлы
-  if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+  // ✅ Пропускаем API, uploads и documents
+  if (
+    req.path.startsWith('/api') || 
+    req.path.startsWith('/uploads') ||
+    req.path.startsWith('/documents')
+  ) {
     return next();
   }
   
-  // Для всех остальных запросов в telegram режиме показываем страницу с инструкцией
   if (req.method === 'GET' && req.accepts('html')) {
     const botUsername = process.env.TELEGRAM_SUPPORT_BOT;
     
@@ -146,9 +180,6 @@ app.use((req, res, next) => {
             transform: translateY(-3px);
             box-shadow: 0 10px 30px rgba(0,136,204,0.5);
           }
-          .telegram-btn:active {
-            transform: translateY(-1px);
-          }
           .features {
             background: #f9fafb;
             border-radius: 16px;
@@ -171,10 +202,6 @@ app.use((req, res, next) => {
             font-size: 15px;
             line-height: 1.5;
           }
-          .feature-icon {
-            flex-shrink: 0;
-            font-size: 20px;
-          }
           .support {
             margin-top: 36px;
             padding-top: 28px;
@@ -191,11 +218,32 @@ app.use((req, res, next) => {
             text-decoration: none;
             font-weight: 600;
             font-size: 16px;
-            transition: color 0.2s;
           }
-          .support a:hover {
-            color: #0077b5;
-            text-decoration: underline;
+          .documents {
+            margin-top: 28px;
+            padding-top: 28px;
+            border-top: 2px solid #e5e7eb;
+          }
+          .documents h3 {
+            color: #1f2937;
+            font-size: 16px;
+            margin-bottom: 12px;
+            font-weight: 600;
+          }
+          .doc-link {
+            display: block;
+            padding: 12px;
+            background: #f3f4f6;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            color: #4b5563;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-size: 14px;
+          }
+          .doc-link:hover {
+            background: #e5e7eb;
+            transform: translateX(4px);
           }
         </style>
       </head>
@@ -212,7 +260,7 @@ app.use((req, res, next) => {
             <span>Доступ через браузер запрещен</span>
           </div>
           
-          <a href="https://t.me/${botUsername}/${miniAppShortName}" class="telegram-btn">
+          <a href="https://t.me/${botUsername}/${process.env.MINI_APP_SHORT_NAME || 'app'}" class="telegram-btn">
             <span style="font-size: 24px;">📱</span>
             <span>Открыть в Telegram</span>
           </a>
@@ -220,21 +268,27 @@ app.use((req, res, next) => {
           <div class="features">
             <h3>✨ Возможности приложения</h3>
             <div class="feature-item">
-              <span class="feature-icon">🎬</span>
+              <span style="flex-shrink: 0; font-size: 20px;">🎬</span>
               <span><strong>Kling Elements</strong> — превращайте фото в живое видео</span>
             </div>
             <div class="feature-item">
-              <span class="feature-icon">🎨</span>
+              <span style="flex-shrink: 0; font-size: 20px;">🎨</span>
               <span><strong>Flux Kontext</strong> — реставрация и улучшение старых фото</span>
             </div>
             <div class="feature-item">
-              <span class="feature-icon">💳</span>
+              <span style="flex-shrink: 0; font-size: 20px;">💳</span>
               <span><strong>Удобная оплата</strong> — пополнение баланса прямо в Telegram</span>
             </div>
             <div class="feature-item">
-              <span class="feature-icon">⚡</span>
+              <span style="flex-shrink: 0; font-size: 20px;">⚡</span>
               <span><strong>Быстрая обработка</strong> — результат за 2-5 минут</span>
             </div>
+          </div>
+
+          <div class="documents">
+            <h3>📄 Документы (доступны всем)</h3>
+            <a href="/documents/terms.pdf" class="doc-link" download>📋 Пользовательское соглашение</a>
+            <a href="/documents/politica.pdf" class="doc-link" download>🔒 Политика конфиденциальности</a>
           </div>
           
           <div class="support">
@@ -250,39 +304,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// Статические файлы для загруженных изображений
-app.use('/uploads', express.static('uploads'));
-
 // Routes
 app.use('/api/ai', aiRoutes);
 app.use('/api/user', userRoutes);
-app.use('/api/reviews', reviewRoutes);  // ИСПРАВЛЕНО: было /api/review, стало /api/reviews
-app.use('/api/pricing', pricingRoutes); // ✅ Публичный доступ к ценам (без авторизации)
-app.use('/api/payment', webhookRoutes); // Webhook без авторизации
-app.use('/api/payment', paymentRoutes); // Остальные payment routes с авторизацией
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/payment', paymentRoutes);
 
-// Информация о приложении
-app.get('/api/info', (req, res) => {
-  res.json({
-    name: 'AI Models API',
-    version: '1.0.0',
-    mode: process.env.APP_MODE,
-    endpoints: {
-      ai: {
-        klingElements: '/api/ai/kling-elements',
-        fluxKontext: '/api/ai/flux-kontext',
-        status: '/api/ai/status/:requestId'
-      },
-      user: {
-        profile: '/api/user/profile',
-        balance: '/api/user/balance',
-        topup: '/api/user/topup',
-        transactions: '/api/user/transactions',
-        stats: '/api/user/stats'
-      }
-    }
-  });
-});
 
 // Error handling
 app.use((err, req, res, next) => {

@@ -42,6 +42,19 @@ function App() {
     loadBalance();
   }, []);
 
+  // ✅ Слушаем событие перехода на страницу баланса из компонентов
+  useEffect(() => {
+    const handleNavigateToBalance = () => {
+      setSelectedModel('balance');
+    };
+
+    window.addEventListener('navigate-to-balance', handleNavigateToBalance);
+
+    return () => {
+      window.removeEventListener('navigate-to-balance', handleNavigateToBalance);
+    };
+  }, []);
+
   // Функция для обновления баланса
   const refreshBalance = async (delta, exactBalance) => {
     if (exactBalance !== undefined) {

@@ -238,7 +238,10 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       tg?.MainButton.hideProgress();
     }
   };
-
+  const handleGoToBalance = () => {
+    // Эмулируем событие для App.jsx
+    window.dispatchEvent(new CustomEvent('navigate-to-balance'));
+  };
   return (
     <div style={{
       minHeight: '100vh',
@@ -336,18 +339,18 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
 
        <label style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2px dashed #d1d5db',
-            borderRadius: '12px',
-            padding: '40px 20px',
-            cursor: loading ? 'not-allowed' : 'pointer',
-            transition: 'all 0.3s',
-            background: loading ? '#f9fafb' : '#fafafa',
-            opacity: loading ? 0.6 : 1,
-            WebkitTapHighlightColor: 'transparent'
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '2px dashed #d1d5db',
+              borderRadius: '12px',
+              padding: '24px 12px',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              transition: 'all 0.3s',
+              background: loading ? '#f9fafb' : '#fafafa',
+              opacity: loading ? 0.6 : 1,
+              WebkitTapHighlightColor: 'transparent'
           }}
           onMouseEnter={(e) => {
             if (!loading) {
@@ -364,7 +367,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={handleFileChange}
               disabled={loading}
               style={{ display: 'none' }}
@@ -750,80 +752,98 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               Стоимость: {servicePrice}₽
             </div>
           </div>
-          
-          {/* Предупреждение о недостаточном балансе */}
-          {balance < servicePrice && !loadingBalance && (
-            <div style={{
-              padding: '12px 16px',
-              background: '#fee2e2',
-              borderRadius: '8px',
-              marginBottom: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              border: '1px solid #fca5a5'
-            }}>
-              <AlertCircle style={{ width: '18px', height: '18px', color: '#dc2626', flexShrink: 0 }} />
-              <span style={{ color: '#dc2626', fontSize: '14px', fontWeight: '500' }}>
-                Недостаточно средств. Пополните баланс на {servicePrice - balance}₽
-              </span>
-            </div>
-          )}
         </div>
 
-        <button
-          onClick={handleSubmit}
-          disabled={loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance}
-          style={{
-            width: '100%',
-            padding: '18px',
-            background: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance)
-              ? '#d1d5db'
-              : 'linear-gradient(135deg, #FF6B6B 0%, #ee5a6f 100%)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '12px',
-            fontSize: '18px',
-            fontWeight: 'bold',
-            cursor: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance) ? 'not-allowed' : 'pointer',
-            transition: 'all 0.3s',
-            boxShadow: (loading || files.length === 0 || !prompt.trim() || balance < servicePrice || loadingBalance)
-              ? 'none'
-              : '0 4px 12px rgba(255,107,107,0.3)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px'
-          }}
-          onMouseEnter={(e) => {
-            if (!loading && files.length > 0 && prompt.trim() && balance >= servicePrice && !loadingBalance) {
-              e.currentTarget.style.transform = 'translateY(-2px)';
-              e.currentTarget.style.boxShadow = '0 6px 16px rgba(255,107,107,0.4)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (!loading && files.length > 0 && prompt.trim() && balance >= servicePrice && !loadingBalance) {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,107,107,0.3)';
-            }
-          }}
-        >
-          {loading ? (
-            <>
-              <Loader style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }} />
-              Генерация видео...
-            </>
-          ) : balance < servicePrice && !loadingBalance ? (
-            <>
-              <Wallet style={{ width: '20px', height: '20px' }} />
-              Пополните баланс
-            </>
-          ) : (
-            <>
-              🚀 Создать видео
-            </>
-          )}
-        </button>
+        {/* ✅ ИСПРАВЛЕНО: Две разные кнопки в зависимости от баланса */}
+        {balance < servicePrice && !loadingBalance ? (
+          <button
+            onClick={handleGoToBalance}
+            disabled={loading}
+            style={{
+              width: '100%',
+              padding: '18px',
+              background: loading 
+                ? '#d1d5db' 
+                : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              transition: 'all 0.3s',
+              boxShadow: loading ? 'none' : '0 4px 12px rgba(245,158,11,0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px'
+            }}
+            onMouseEnter={(e) => {
+              if (!loading) {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 16px rgba(245,158,11,0.4)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!loading) {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(245,158,11,0.3)';
+              }
+            }}
+          >
+            <Wallet style={{ width: '20px', height: '20px' }} />
+            Пополнить баланс
+          </button>
+        ) : (
+          <button
+            onClick={handleSubmit}
+            disabled={loading || files.length === 0 || !prompt.trim() || loadingBalance}
+            style={{
+              width: '100%',
+              padding: '18px',
+              background: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+                ? '#d1d5db'
+                : 'linear-gradient(135deg, #A78BFA 0%, #8b5cf6 100%)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              fontSize: '18px',
+              fontWeight: 'bold',
+              cursor: (loading || files.length === 0 || !prompt.trim() || loadingBalance) ? 'not-allowed' : 'pointer',
+              transition: 'all 0.3s',
+              boxShadow: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+                ? 'none'
+                : '0 4px 12px rgba(167,139,250,0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px'
+            }}
+            onMouseEnter={(e) => {
+              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 16px rgba(167,139,250,0.4)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(167,139,250,0.3)';
+              }
+            }}
+          >
+            {loading ? (
+              <>
+                <Loader style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }} />
+                Обработка...
+              </>
+            ) : (
+              <>
+                🚀 Обработать изображение
+              </>
+            )}
+          </button>
+        )} 
       </div>
 
       <style>{`
