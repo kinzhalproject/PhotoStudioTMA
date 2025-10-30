@@ -30,68 +30,23 @@ const AboutService = ({ onBack }) => {
     { icon: <Globe />, number: '24/7', label: 'Круглосуточная работа' }
   ];
 
-  // ✅ Документы в формате PDF
+  // ✅ УПРОЩЕНО: Просто формируем URL
+  const API_BASE = process.env.REACT_APP_API_URL.replace('/api', '');
+  
   const documents = [
     {
       title: 'Пользовательское соглашение',
       description: 'Условия использования сервиса',
-      filename: 'terms.pdf',
-      url: `${process.env.REACT_APP_API_URL.replace('/api', '')}/documents/terms.pdf`,
+      url: `${API_BASE}/documents/terms.pdf`,
       icon: <FileText />
     },
     {
       title: 'Политика конфиденциальности',
       description: 'Защита ваших персональных данных',
-      filename: 'politica.pdf',
-      url: `${process.env.REACT_APP_API_URL.replace('/api', '')}/documents/politica.pdf`,
+      url: `${API_BASE}/documents/politica.pdf`,
       icon: <Shield />
     }
   ];
-
-  // ✅ Обработчик скачивания через downloadFile API
-  const handleDownload = async (doc) => {
-    const tg = window.Telegram?.WebApp;
-    
-    console.log('📄 Попытка скачать документ:', doc.filename);
-    console.log('🔗 URL:', doc.url);
-    
-    try {
-      // ✅ Используем downloadFile API для Telegram
-      if (tg && tg.downloadFile) {
-        console.log('📱 Скачивание через Telegram downloadFile API');
-        
-        tg.downloadFile({
-          url: doc.url,
-          file_name: doc.filename
-        }, (result) => {
-          if (result) {
-            console.log('✅ Файл скачан успешно');
-            if (tg.showAlert) {
-              tg.showAlert('✅ Документ скачан!');
-            }
-          } else {
-            console.log('❌ Скачивание отменено пользователем');
-          }
-        });
-      } else {
-        // ✅ Fallback для веб-версии - просто скачать
-        console.log('🌐 Скачивание в браузере');
-        
-        const link = document.createElement('a');
-        link.href = doc.url;
-        link.download = doc.filename;
-        link.target = '_blank';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      }
-    } catch (error) {
-      console.error('❌ Ошибка скачивания:', error);
-      
-      // Последний fallback - открыть в новой вкладке
-      window.open(doc.url, '_blank');
-    }
-  };
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
@@ -160,9 +115,11 @@ const AboutService = ({ onBack }) => {
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
             {documents.map((doc, idx) => (
-              <div
+              <a
                 key={idx}
-                onClick={() => handleDownload(doc)}
+                href={doc.url}
+                target="_blank"
+                rel="noopener noreferrer"
                 style={{
                   backgroundColor: 'white',
                   borderRadius: '16px',
@@ -170,7 +127,9 @@ const AboutService = ({ onBack }) => {
                   boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
                   transition: 'all 0.3s',
                   border: '2px solid transparent',
-                  cursor: 'pointer'
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  display: 'block'
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'translateY(-4px)';
@@ -211,7 +170,7 @@ const AboutService = ({ onBack }) => {
                     </p>
                   </div>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </div>

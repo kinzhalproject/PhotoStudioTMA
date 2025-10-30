@@ -11,8 +11,6 @@ router.use(updateActivity);
 
 // Публичные endpoints (для всех пользователей)
 router.get('/public', reviewController.getPublicReviews);
-router.get('/average-rating', reviewController.getAverageRating);
-router.get('/top', reviewController.getTopReviews);
 
 // Для авторизованных пользователей
 router.post('/', reviewController.createReview);

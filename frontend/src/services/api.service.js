@@ -5,7 +5,7 @@ const API_URL = process.env.REACT_APP_API_URL;
 class ApiService {
   constructor() {
     this.api = axios.create({
-      baseURL: API_URL,  // URL уже содержит /api из .env
+      baseURL: API_URL,
       timeout: 300000,
     });
 
@@ -25,261 +25,310 @@ class ApiService {
         return Promise.reject(error);
       }
     );
+
+    // ✅ НОВЫЙ: Interceptor для обработки ошибок
+    this.api.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        // Обработка network errors
+        if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+          console.error('❌ Ошибка сети:', error);
+          const customError = new Error('Проблема с подключением к интернету. Проверьте соединение и попробуйте снова.');
+          customError.isNetworkError = true;
+          customError.originalError = error;
+          return Promise.reject(customError);
+        }
+
+        // Обработка timeout
+        if (error.code === 'ECONNABORTED') {
+          console.error('⏰ Таймаут запроса:', error);
+          const customError = new Error('Превышено время ожидания ответа от сервера. Попробуйте позже.');
+          customError.isTimeoutError = true;
+          customError.originalError = error;
+          return Promise.reject(customError);
+        }
+
+        // Обработка ошибок сервера
+        if (error.response) {
+          console.error('❌ Ошибка сервера:', error.response.status, error.response.data);
+        }
+
+        return Promise.reject(error);
+      }
+    );
+  }
+
+  // ✅ Обертка для всех запросов с повтором при network error
+  async _requestWithRetry(requestFn, retries = 2) {
+    for (let i = 0; i <= retries; i++) {
+      try {
+        return await requestFn();
+      } catch (error) {
+        // Если это последняя попытка или не network error - выбрасываем ошибку
+        if (i === retries || !error.isNetworkError) {
+          throw error;
+        }
+        
+        // Ждем перед повтором (экспоненциальная задержка)
+        const delay = Math.min(1000 * Math.pow(2, i), 5000);
+        console.log(`🔄 Повторная попытка через ${delay}ms (попытка ${i + 2}/${retries + 1})`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
   }
 
   // Real ESRGAN - улучшение качества
   async realESRGAN(file, options = {}) {
-    const formData = new FormData();
-    formData.append('image', file);
-    formData.append('scale', options.scale || 2);
-    formData.append('face', options.face || false);
-    formData.append('model', options.model || 'RealESRGAN_x4plus');
+    return this._requestWithRetry(async () => {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('scale', options.scale || 2);
+      formData.append('face', options.face || false);
+      formData.append('model', options.model || 'RealESRGAN_x4plus');
 
-    const response = await this.api.post('/ai/real-esrgan', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      const response = await this.api.post('/ai/real-esrgan', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // Kling Elements - генерация видео
   async klingElements(files, prompt, options = {}) {
-    const formData = new FormData();
-    files.forEach((file) => {
-      formData.append('images', file);
-    });
-    
-    formData.append('prompt', String(prompt));
-    formData.append('duration', String(options.duration || 5));
-    formData.append('aspectRatio', String(options.aspectRatio || '16:9'));
-    formData.append('negativePrompt', String(options.negativePrompt || 'blur'));
-    formData.append('translateInput', String(options.translateInput !== false));
+    return this._requestWithRetry(async () => {
+      const formData = new FormData();
+      files.forEach((file) => {
+        formData.append('images', file);
+      });
+      
+      formData.append('prompt', String(prompt));
+      formData.append('duration', String(options.duration || 5));
+      formData.append('aspectRatio', String(options.aspectRatio || '16:9'));
+      formData.append('negativePrompt', String(options.negativePrompt || 'blur'));
+      formData.append('translateInput', String(options.translateInput !== false));
 
-    const response = await this.api.post('/ai/kling-elements', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      const response = await this.api.post('/ai/kling-elements', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // Flux Kontext - редактирование изображений
   async fluxKontext(files, prompt, options = {}) {
-    const formData = new FormData();
-    files.forEach((file) => {
-      formData.append('images', file);
-    });
-    
-    formData.append('prompt', String(prompt));
-    formData.append('translateInput', String(options.translateInput !== false));
-    formData.append('model', String(options.model || 'max'));
-    formData.append('guidanceScale', String(options.guidanceScale || 3.5));
-    formData.append('numImages', String(options.numImages || 1));
-    formData.append('outputFormat', String(options.outputFormat || 'jpeg'));
-    formData.append('safetyTolerance', String(options.safetyTolerance || 6));
-    
-    if (options.aspectRatio) {
-      formData.append('aspectRatio', String(options.aspectRatio));
-    }
-    
-    if (options.isSync !== undefined) {
-      formData.append('isSync', String(options.isSync));
-    }
+    return this._requestWithRetry(async () => {
+      const formData = new FormData();
+      files.forEach((file) => {
+        formData.append('images', file);
+      });
+      
+      formData.append('prompt', String(prompt));
+      formData.append('translateInput', String(options.translateInput !== false));
+      formData.append('model', String(options.model || 'max'));
+      formData.append('guidanceScale', String(options.guidanceScale || 3.5));
+      formData.append('numImages', String(options.numImages || 1));
+      formData.append('outputFormat', String(options.outputFormat || 'jpeg'));
+      formData.append('safetyTolerance', String(options.safetyTolerance || 6));
+      
+      if (options.aspectRatio) {
+        formData.append('aspectRatio', String(options.aspectRatio));
+      }
+      
+      if (options.isSync !== undefined) {
+        formData.append('isSync', String(options.isSync));
+      }
 
-    const response = await this.api.post('/ai/flux-kontext', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      const response = await this.api.post('/ai/flux-kontext', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // Проверка статуса задачи
   async checkStatus(requestId) {
-    const response = await this.api.get(`/ai/status/${requestId}`);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get(`/ai/status/${requestId}`);
+      return response.data;
+    });
   }
 
   // ========== USER API ==========
   
   // Получить профиль пользователя
   async getProfile() {
-    const response = await this.api.get('/user/profile');
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/user/profile');
+      return response.data;
+    });
   }
 
   // Получить баланс
   async getBalance() {
-    const response = await this.api.get('/user/balance');
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/user/balance');
+      return response.data;
+    });
   }
 
   // Пополнить баланс
   async topUpBalance(amount) {
-    const response = await this.api.post('/user/balance/topup', { amount });
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post('/user/balance/topup', { amount });
+      return response.data;
+    });
   }
 
   // Получить историю транзакций
   async getTransactions(limit = 20, skip = 0) {
-    const response = await this.api.get('/user/transactions', {
-      params: { limit, skip }
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/user/transactions', {
+        params: { limit, skip }
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // Получить статистику
   async getStats() {
-    const response = await this.api.get('/user/stats');
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/user/stats');
+      return response.data;
+    });
   }
 
   // ===== МЕТОДЫ ДЛЯ ПОЛУЧЕНИЯ ЦЕН =====
 
   // Получить прайс-лист всех AI услуг с бэкенда
   async getPriceList() {
-    const response = await this.api.get('/pricing/services');
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/pricing/services', {
+        timeout: 10000 // 10 секунд таймаут
+      });
+      return response.data;
+    }, 3); // 3 попытки
   }
 
   // Получить пакеты пополнения баланса
   async getPaymentPackages() {
-    const response = await this.api.get('/pricing/packages');
-    return response.data;
+    // ✅ КРИТИЧНО: Используем более агрессивный retry с коротким таймаутом
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/pricing/packages', {
+        timeout: 10000 // 10 секунд таймаут для критичных запросов
+      });
+      return response.data;
+    }, 3); // 3 попытки вместо 2
   }
 
   // ===== МЕТОДЫ ДЛЯ ПЛАТЕЖЕЙ =====
 
   // Создать платеж и получить URL для оплаты
   async createPayment(amount, description) {
-    const response = await this.api.post('/payment/create', { 
-      amount, 
-      description 
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post('/payment/create', { 
+        amount, 
+        description 
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // Проверить статус платежа
   async checkPaymentStatus(paymentId) {
-    const response = await this.api.get(`/payment/status/${paymentId}`);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get(`/payment/status/${paymentId}`);
+      return response.data;
+    });
   }
 
   // Отменить платеж
   async cancelPayment(paymentId) {
-    const response = await this.api.post(`/payment/cancel/${paymentId}`);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post(`/payment/cancel/${paymentId}`);
+      return response.data;
+    });
   }
 
   // Получить историю платежей
   async getPaymentHistory(limit = 20, skip = 0) {
-    const response = await this.api.get('/payment/history', {
-      params: { limit, skip }
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/payment/history', {
+        params: { limit, skip }
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   // ===== МЕТОДЫ ДЛЯ РАБОТЫ С ОТЗЫВАМИ =====
-
   // Получить публичные отзывы
   async getPublicReviews(params = {}) {
-    const response = await this.api.get('/reviews/public', { params });
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/reviews/public', { params });
+      return response.data;
+    });
   }
-
-  // Получить средний рейтинг
-  async getAverageRating(service) {
-    const params = service ? { service } : {};
-    const response = await this.api.get('/reviews/average-rating', { params });
-    return response.data;
-  }
-
   // Создать отзыв
   async createReview(reviewData) {
-    const response = await this.api.post('/reviews', reviewData);
-    return response.data;
-  }
-
-  // Получить мои отзывы
-  async getMyReviews() {
-    const response = await this.api.get('/reviews/my-reviews');
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post('/reviews', reviewData);
+      return response.data;
+    });
   }
 
   // Удалить отзыв
   async deleteReview(reviewId) {
-    const response = await this.api.delete(`/reviews/${reviewId}`);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.delete(`/reviews/${reviewId}`);
+      return response.data;
+    });
   }
 
   // Обновить отзыв
   async updateReview(reviewId, reviewData) {
-    const response = await this.api.put(`/reviews/${reviewId}`, reviewData);
-    return response.data;
-  }
-
-  // Toggle helpful (лайк)
-  async toggleHelpful(reviewId) {
-    const response = await this.api.post(`/reviews/${reviewId}/helpful`);
-    return response.data;
-  }
-
-  // ===== МЕТОДЫ ДЛЯ РАБОТЫ С ПЛАТЕЖАМИ (YOOKASSA) =====
-
-  // Создать платеж и получить URL для оплаты
-  async createPayment(amount, description) {
-    const response = await this.api.post('/payment/create', { 
-      amount, 
-      description 
+    return this._requestWithRetry(async () => {
+      const response = await this.api.put(`/reviews/${reviewId}`, reviewData);
+      return response.data;
     });
-    return response.data;
-  }
-
-  // Проверить статус платежа
-  async checkPaymentStatus(paymentId) {
-    const response = await this.api.get(`/payment/status/${paymentId}`);
-    return response.data;
-  }
-
-  // Отменить платеж
-  async cancelPayment(paymentId) {
-    const response = await this.api.post(`/payment/cancel/${paymentId}`);
-    return response.data;
-  }
-
-  // Получить историю платежей
-  async getPaymentHistory(limit = 20, skip = 0) {
-    const response = await this.api.get('/payment/history', {
-      params: { limit, skip }
-    });
-    return response.data;
   }
 
   // ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ =====
 
   // Универсальный метод GET
   async get(endpoint, params = {}) {
-    const response = await this.api.get(endpoint, { params });  
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get(endpoint, { params });  
+      return response.data;
+    });
   }
 
   // Универсальный метод POST
   async post(endpoint, data = {}) {
-    const response = await this.api.post(endpoint, data);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post(endpoint, data);
+      return response.data;
+    });
   }
 
   // Универсальный метод PUT
   async put(endpoint, data = {}) {
-    const response = await this.api.put(endpoint, data);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.put(endpoint, data);
+      return response.data;
+    });
   }
 
   // Универсальный метод DELETE
   async delete(endpoint) {
-    const response = await this.api.delete(endpoint);
-    return response.data;
+    return this._requestWithRetry(async () => {
+      const response = await this.api.delete(endpoint);
+      return response.data;
+    });
   }
 }
 

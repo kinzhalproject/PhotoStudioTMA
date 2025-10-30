@@ -5,22 +5,27 @@ const pricingService = require('../services/pricing.service');
 /**
  * ✅ ПУБЛИЧНЫЙ ЭНДПОИНТ: Получить прайс-лист всех услуг
  * GET /api/pricing/services
- * 
- * Возвращает актуальные цены на все AI сервисы
- * Не требует авторизации - доступен всем
  */
 router.get('/services', (req, res) => {
   try {
     const priceList = pricingService.getPriceList();
     
-    console.log('💰 Запрос прайс-листа');
+    if (!priceList || !priceList.services) {
+      console.error('❌ Прайс-лист пустой или некорректный:', priceList);
+      return res.status(500).json({
+        success: false,
+        error: 'Прайс-лист недоступен'
+      });
+    }
+    
+    console.log('💰 Отдача прайс-листа:', Object.keys(priceList.services).length, 'услуг');
     
     res.json({
       success: true,
       ...priceList
     });
   } catch (error) {
-    console.error('❌ Ошибка получения прайс-листа:', error);
+    console.error('❌ ОШИБКА получения прайс-листа:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -31,22 +36,27 @@ router.get('/services', (req, res) => {
 /**
  * ✅ ПУБЛИЧНЫЙ ЭНДПОИНТ: Получить пакеты пополнения
  * GET /api/pricing/packages
- * 
- * Возвращает доступные пакеты пополнения баланса
- * Не требует авторизации - доступен всем
  */
 router.get('/packages', (req, res) => {
   try {
     const packages = pricingService.getTopUpPackages();
     
-    console.log('📦 Запрос пакетов пополнения');
+    if (!packages || packages.length === 0) {
+      console.error('❌ Пакеты пустые или undefined:', packages);
+      return res.status(500).json({
+        success: false,
+        error: 'Пакеты пополнения недоступны'
+      });
+    }
+    
+    console.log('📦 Отдача пакетов:', packages.length, 'шт');
     
     res.json({
       success: true,
       packages
     });
   } catch (error) {
-    console.error('❌ Ошибка получения пакетов:', error);
+    console.error('❌ ОШИБКА получения пакетов:', error);
     res.status(500).json({
       success: false,
       error: error.message

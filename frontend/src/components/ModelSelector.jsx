@@ -21,7 +21,6 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
     },{
       id: 'balance',
       name: 'Пополнить Баланс',
-      // description: '💰 65₽\n🎁 135₽\n⭐ 270₽\n 405₽',
       icon: '💳',
       color: '#a855f7',
       badge: `${balance} ₽`

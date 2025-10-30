@@ -44,13 +44,16 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   const loadServicePrice = async () => {
     try {
       const response = await apiService.getPriceList();
-      if (response.success && response.services) {
+      if (response.success && response.services && response.services['kling-elements']) {
         setServicePrice(response.services['kling-elements'].price);
         console.log('✅ Цена Kling Elements загружена:', response.services['kling-elements'].price);
+      } else {
+        console.warn('⚠️ Цена не найдена в ответе, используем fallback: 135₽');
+        setServicePrice(135); // Fallback значение
       }
     } catch (error) {
-      console.error('❌ Ошибка загрузки цен:', error);
-      // Оставляем fallback значение 135
+      console.error('❌ Ошибка загрузки цен, используем fallback 135₽:', error);
+      setServicePrice(135); // ✅ КРИТИЧНО: Всегда устанавливаем цену
     }
   };
 

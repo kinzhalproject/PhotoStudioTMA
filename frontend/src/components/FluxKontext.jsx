@@ -45,12 +45,16 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
   const loadServicePrice = async () => {
     try {
       const response = await apiService.getPriceList();
-      if (response.success && response.services) {
+      if (response.success && response.services && response.services['flux-kontext']) {
         setServicePrice(response.services['flux-kontext'].price);
         console.log('✅ Цена Flux Kontext загружена:', response.services['flux-kontext'].price);
+      } else {
+        console.warn('⚠️ Цена не найдена в ответе, используем fallback: 65₽');
+        setServicePrice(65); // Fallback значение
       }
     } catch (error) {
-      console.error('❌ Ошибка загрузки цен:', error);
+      console.error('❌ Ошибка загрузки цен, используем fallback 65₽:', error);
+      setServicePrice(65); // ✅ КРИТИЧНО: Всегда устанавливаем цену
     }
   };
 
@@ -326,106 +330,64 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             </h3>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-            <label style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px dashed #d1d5db',
-              borderRadius: '12px',
-              padding: '24px 12px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              transition: 'all 0.3s',
-              background: loading ? '#f9fafb' : '#fafafa',
-              opacity: loading ? 0.6 : 1,
-              WebkitTapHighlightColor: 'transparent'
-            }}
-            onMouseEnter={(e) => {
-              if (!loading) {
-                e.currentTarget.style.borderColor = '#A78BFA';
-                e.currentTarget.style.background = '#faf5ff';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!loading) {
-                e.currentTarget.style.borderColor = '#d1d5db';
-                e.currentTarget.style.background = '#fafafa';
-              }
-            }}>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                disabled={loading}
-                style={{ display: 'none' }}
-              />
-              <Upload style={{
-                width: '36px',
-                height: '36px',
-                color: '#A78BFA',
-                marginBottom: '8px'
-              }} />
-              <span style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: '#1f2937',
-                textAlign: 'center'
-              }}>
-                Из галереи
-              </span>
-            </label>
+        <label style={{
+               display: 'flex',
+               flexDirection: 'column',
+               alignItems: 'center',
+               justifyContent: 'center',
+               border: '2px dashed #d1d5db',
+               borderRadius: '12px',
+               padding: '24px 12px',
+               cursor: loading ? 'not-allowed' : 'pointer',
+               transition: 'all 0.3s',
+               background: loading ? '#f9fafb' : '#fafafa',
+               opacity: loading ? 0.6 : 1,
+               WebkitTapHighlightColor: 'transparent'
+           }}
+           onMouseEnter={(e) => {
+             if (!loading) {
+               e.currentTarget.style.borderColor = '#A78BFA';
+               e.currentTarget.style.background = '#faf5ff';
+             }
+           }}
+           onMouseLeave={(e) => {
+             if (!loading) {
+               e.currentTarget.style.borderColor = '#d1d5db';
+               e.currentTarget.style.background = '#fafafa';
+             }
+           }}>
+             <input
+               type="file"
+               accept="image/*"
+               onChange={handleFileChange}
+               disabled={loading}
+               style={{ display: 'none' }}
+             />
+             <Upload style={{
+               width: '48px',
+               height: '48px',
+               color: '#A78BFA',
+               marginBottom: '12px'
+             }} />
+             <span style={{
+               fontSize: '16px',
+               fontWeight: '600',
+               color: '#1f2937',
+               marginBottom: '4px',
+               textAlign: 'center'
+             }}>
+               Выберите изображение
+             </span>
+             <span style={{
+               fontSize: '14px',
+               color: '#6b7280',
+               textAlign: 'center'
+             }}>
+               Нажмите для выбора из галереи
+             </span>
+           </label>
+ 
 
-            <label style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px dashed #d1d5db',
-              borderRadius: '12px',
-              padding: '24px 12px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              transition: 'all 0.3s',
-              background: loading ? '#f9fafb' : '#fafafa',
-              opacity: loading ? 0.6 : 1,
-              WebkitTapHighlightColor: 'transparent'
-            }}
-            onMouseEnter={(e) => {
-              if (!loading) {
-                e.currentTarget.style.borderColor = '#ec4899';
-                e.currentTarget.style.background = '#fdf2f8';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!loading) {
-                e.currentTarget.style.borderColor = '#d1d5db';
-                e.currentTarget.style.background = '#fafafa';
-              }
-            }}>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                disabled={loading}
-                style={{ display: 'none' }}
-              />
-              <Camera style={{
-                width: '36px',
-                height: '36px',
-                color: '#ec4899',
-                marginBottom: '8px'
-              }} />
-              <span style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: '#1f2937',
-                textAlign: 'center'
-              }}>
-                Камера
-              </span>
-            </label>
-          </div>
 
           {previews.length > 0 && (
             <div style={{

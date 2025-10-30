@@ -140,26 +140,45 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   };
 
   const loadPackages = async () => {
-    try {
-      setLoadingPackages(true);
-      const response = await apiService.getPaymentPackages();
-      if (response.success) {
-        setPackages(response.packages);
-        console.log('✅ Пакеты загружены с бэкенда:', response.packages);
-      }
-    } catch (error) {
-      console.error('Ошибка загрузки пакетов:', error);
-      // Fallback на дефолтные пакеты (НЕ ИСПОЛЬЗУЕТСЯ для оплаты!)
-      setPackages([
-        { amount: 65, description: 'Загрузка...', popular: false },
-        { amount: 135, description: 'Загрузка...', popular: false },
-        { amount: 270, description: 'Загрузка...', popular: true },
-        { amount: 405, description: 'Загрузка...', popular: false }
-      ]);
-    } finally {
-      setLoadingPackages(false);
+  try {
+    setLoadingPackages(true);
+    console.log('📦 Загрузка пакетов с /api/payment/packages...');
+    
+    const response = await apiService.get('/payment/packages');
+    
+    console.log('📦 Ответ сервера:', response);
+    
+    if (response.success && response.packages && response.packages.length > 0) {
+      setPackages(response.packages);
+      console.log('✅ Пакеты успешно загружены:', response.packages);
+    } else {
+      console.error('❌ Некорректный ответ от сервера:', response);
+      throw new Error('Пустой или некорректный ответ');
     }
-  };
+  } catch (error) {
+    console.error('❌ ОШИБКА загрузки пакетов:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      isNetworkError: error.isNetworkError
+    });
+    
+    // ✅ Показываем ошибку пользователю
+    const tg = window.Telegram?.WebApp;
+    const errorMsg = error.isNetworkError 
+      ? '❌ Проблема с интернет-соединением. Проверьте подключение.'
+      : `❌ Не удалось загрузить пакеты: ${error.message}`;
+    
+    if (tg && tg.showAlert) {
+      tg.showAlert(errorMsg);
+    }
+    
+    // ✅ Устанавливаем пустой массив - НЕ fallback
+    setPackages([]);
+  } finally {
+    setLoadingPackages(false);
+  }
+};
 
   /**
    * ✅ Polling для проверки статуса платежа каждые 3 секунды
