@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, Heart } from 'lucide-react';
+import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, Heart, FileText, Download } from 'lucide-react';
 
 const AboutService = ({ onBack }) => {
   const features = [
@@ -28,6 +28,27 @@ const AboutService = ({ onBack }) => {
     { icon: <Award />, number: '50,000+', label: 'Обработанных фото' },
     { icon: <Cpu />, number: '99.9%', label: 'Время работы сервиса' },
     { icon: <Globe />, number: '24/7', label: 'Круглосуточная работа' }
+  ];
+
+  const documents = [
+    {
+      title: 'Пользовательское соглашение',
+      description: 'Условия использования сервиса',
+      filename: 'terms.docx',
+      icon: <FileText />
+    },
+    {
+      title: 'Политика конфиденциальности',
+      description: 'Защита ваших персональных данных',
+      filename: 'politica.docx',
+      icon: <Shield />
+    }
+    // {
+    //   title: 'Руководство пользователя',
+    //   description: 'Подробная инструкция по работе с сервисом',
+    //   filename: 'user-guide.pdf',
+    //   icon: <FileText />
+    // }
   ];
 
   return (
@@ -93,6 +114,70 @@ const AboutService = ({ onBack }) => {
         </div>
 
         
+        <div style={{ marginBottom: '40px' }}>
+          <h2 style={{ fontSize: '32px', fontWeight: 'bold', color: '#1f2937', textAlign: 'center', marginBottom: '40px' }}>
+            Документы
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+            {documents.map((doc, idx) => (
+              <a
+                key={idx}
+                href={`../files/${doc.filename}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  backgroundColor: 'white',
+                  borderRadius: '16px',
+                  padding: '32px',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+                  textDecoration: 'none',
+                  transition: 'all 0.3s',
+                  border: '2px solid transparent',
+                  display: 'block'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-4px)';
+                  e.currentTarget.style.boxShadow = '0 8px 24px rgba(168,85,247,0.2)';
+                  e.currentTarget.style.borderColor = '#a855f7';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.08)';
+                  e.currentTarget.style.borderColor = 'transparent';
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+                  <div style={{ 
+                    backgroundColor: '#f3e8ff', 
+                    borderRadius: '12px', 
+                    padding: '12px',
+                    color: '#a855f7',
+                    flexShrink: 0
+                  }}>
+                    {React.cloneElement(doc.icon, { style: { width: '32px', height: '32px' } })}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <h3 style={{ 
+                      fontSize: '20px', 
+                      fontWeight: '600', 
+                      color: '#1f2937', 
+                      marginBottom: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px'
+                    }}>
+                      {doc.title}
+                      <Download style={{ width: '18px', height: '18px', color: '#9ca3af' }} />
+                    </h3>
+                    <p style={{ color: '#6b7280', fontSize: '14px', lineHeight: '1.5' }}>
+                      {doc.description}
+                    </p>
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
