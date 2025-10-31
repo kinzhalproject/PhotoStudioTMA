@@ -35,7 +35,7 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Webhook (без авторизации)
-app.use('/api/payment/webhook', webhookRoutes);
+app.use('/api/payment', webhookRoutes);
 
 // Статические файлы
 app.use('/uploads', express.static('uploads'));

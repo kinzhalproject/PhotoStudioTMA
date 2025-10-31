@@ -73,11 +73,11 @@ const Support = ({ onBack }) => {
             fontSize: '18px',
             lineHeight: '1.6'
           }}>
-            По всем вопросам, предложениям и техподдержке обращайтесь в наш Telegram бот
+            По всем вопросам, предложениям и техподдержке обращайтесь в наш Telegram акаунт. 
           </p>
           
           <a 
-            href={process.env.REACT_APP_TELEGRAM_BOT_NAME}
+            href={'https://t.me/Zhivoe_photo_help'}
             target="_blank" 
             rel="noopener noreferrer"
             style={{

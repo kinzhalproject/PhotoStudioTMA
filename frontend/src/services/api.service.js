@@ -33,7 +33,7 @@ class ApiService {
         // Обработка network errors
         if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
           console.error('❌ Ошибка сети:', error);
-          const customError = new Error('Проблема с подключением к интернету. Проверьте соединение и попробуйте снова.');
+          const customError = new Error('Проблема с подключением к интернету. Проверьте соединение и попробуйте снова.\n\n Или отключите VPN/Proxy, если они используются.');
           customError.isNetworkError = true;
           customError.originalError = error;
           return Promise.reject(customError);
