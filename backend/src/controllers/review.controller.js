@@ -143,40 +143,6 @@ class ReviewController {
     }
   }
 
-  // Получить средний рейтинг
-  async getAverageRating(req, res) {
-    try {
-      const { service = null } = req.query;
-      
-      const stats = await Review.getAverageRating(service);
-
-      res.json({
-        success: true,
-        stats
-      });
-    } catch (error) {
-      console.error('Error getting average rating:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  }
-
-  // Получить топ отзывов (самые полезные)
-  async getTopReviews(req, res) {
-    try {
-      const { limit = 10 } = req.query;
-
-      const reviews = await Review.getTopReviews(parseInt(limit));
-
-      res.json({
-        success: true,
-        reviews
-      });
-    } catch (error) {
-      console.error('Error getting top reviews:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  }
-
   // ✅ Удалить отзыв (ТОЛЬКО ДЛЯ АДМИНОВ)
   async deleteReview(req, res) {
     try {

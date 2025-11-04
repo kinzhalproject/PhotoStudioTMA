@@ -6,6 +6,23 @@ const validateTelegramWebAppData = (initData, botToken) => {
     const hash = urlParams.get('hash');
     urlParams.delete('hash');
 
+    // ✅ ЗАЩИТА ОТ REPLAY-АТАК: Проверяем auth_date
+    const authDate = urlParams.get('auth_date');
+    if (authDate) {
+      const authTimestamp = parseInt(authDate);
+      const currentTimestamp = Math.floor(Date.now() / 1000);
+      const maxAge = 86400; // 24 часа в секундах
+
+      // Если токен старше 24 часов - отклоняем
+      if (currentTimestamp - authTimestamp > maxAge) {
+        console.warn('⚠️ Telegram auth token expired:', {
+          authDate: new Date(authTimestamp * 1000),
+          age: currentTimestamp - authTimestamp
+        });
+        return null;
+      }
+    }
+
     const dataCheckString = Array.from(urlParams.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, value]) => `${key}=${value}`)

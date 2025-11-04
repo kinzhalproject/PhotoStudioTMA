@@ -230,22 +230,71 @@ class YooKassaService {
   }
 
   /**
+   * Проверить IP адрес webhook от YooKassa
+   * YooKassa отправляет webhook только с определенных IP
+   * @param {string} ip - IP адрес отправителя
+   * @returns {boolean} - true если IP разрешен
+   */
+  isValidYooKassaIP(ip) {
+    // Официальные IP адреса YooKassa для webhook
+    // Источник: https://yookassa.ru/developers/using-api/webhooks
+    const allowedIPs = [
+      '185.71.76.0/27',   // 185.71.76.0 - 185.71.76.31
+      '185.71.77.0/27',   // 185.71.77.0 - 185.71.77.31
+      '77.75.153.0/25',   // 77.75.153.0 - 77.75.153.127
+      '77.75.156.11',     // Резервный IP
+      '77.75.156.35',     // Резервный IP
+      '127.0.0.1',        // Localhost для тестирования
+      '::1'               // Localhost IPv6
+    ];
+
+    // Простая проверка без библиотек
+    for (const allowed of allowedIPs) {
+      if (allowed.includes('/')) {
+        // Это CIDR, упрощенная проверка
+        const [network] = allowed.split('/');
+        if (ip.startsWith(network.split('.').slice(0, 3).join('.'))) {
+          return true;
+        }
+      } else if (ip === allowed) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Обработать webhook уведомление от YooKassa
    * @param {Object} notification - Объект уведомления
+   * @param {string} sourceIP - IP адрес отправителя (опционально)
    * @returns {Object} - Обработанные данные платежа
    */
-  handleWebhook(notification) {
+  handleWebhook(notification, sourceIP = null) {
     try {
       console.log('🔔 Получено webhook уведомление от YooKassa');
       
+      // ✅ ЗАЩИТА: Проверяем IP адрес отправителя (если передан)
+      if (sourceIP && !this.isValidYooKassaIP(sourceIP)) {
+        console.error('🚫 БЕЗОПАСНОСТЬ: Webhook от неразрешенного IP:', sourceIP);
+        throw new Error('Unauthorized webhook source IP');
+      }
+
       const event = notification.event;
       const payment = notification.object;
+
+      // ✅ ЗАЩИТА: Проверяем структуру webhook
+      if (!event || !payment || !payment.id) {
+        console.error('❌ Неверная структура webhook:', notification);
+        throw new Error('Invalid webhook structure');
+      }
 
       console.log('📋 Webhook детали:', {
         event,
         paymentId: payment.id,
         status: payment.status,
-        amount: payment.amount
+        amount: payment.amount,
+        sourceIP
       });
 
       // Обрабатываем различные события

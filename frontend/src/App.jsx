@@ -185,7 +185,7 @@ function App() {
         }}>
           <video 
             ref={videoRef}
-            src="https://i.imgur.com/YcvS8lK.mp4"
+            src="https://i.imgur.com/XDqrCEN.mp4"
             muted
             playsInline
             preload="auto"

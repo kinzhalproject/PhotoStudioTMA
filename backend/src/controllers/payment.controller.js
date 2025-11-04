@@ -238,10 +238,14 @@ exports.handleWebhook = async (req, res) => {
     console.log('🔔 ============ WEBHOOK ПОЛУЧЕН ============');
     console.log('📦 Полное тело запроса:', JSON.stringify(req.body, null, 2));
 
+    // ✅ БЕЗОПАСНОСТЬ: Получаем IP отправителя
+    const sourceIP = req.ip || req.connection.remoteAddress || req.headers['x-forwarded-for'];
+    console.log('🌐 IP отправителя webhook:', sourceIP);
+
     const notification = req.body;
     
-    // Обрабатываем webhook
-    const webhookData = yookassaService.handleWebhook(notification);
+    // Обрабатываем webhook с проверкой IP
+    const webhookData = yookassaService.handleWebhook(notification, sourceIP);
     const { event, payment } = webhookData;
 
     console.log('🎯 Событие:', event);
@@ -265,6 +269,19 @@ exports.handleWebhook = async (req, res) => {
       amount: transaction.amount,
       status: transaction.status
     });
+
+    // ✅ ЗАЩИТА: Проверяем соответствие суммы
+    const transactionAmount = parseFloat(transaction.amount);
+    const paymentAmount = parseFloat(payment.amount.value);
+    
+    if (Math.abs(transactionAmount - paymentAmount) > 0.01) {
+      console.error('🚫 БЕЗОПАСНОСТЬ: Сумма в webhook не совпадает с транзакцией!', {
+        transactionAmount,
+        paymentAmount,
+        difference: transactionAmount - paymentAmount
+      });
+      return res.status(400).json({ error: 'Amount mismatch' });
+    }
 
     // Обрабатываем событие payment.succeeded
     if (event === 'payment.succeeded' && payment.paid) {

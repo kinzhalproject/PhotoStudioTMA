@@ -219,44 +219,6 @@ const getPublicReviews = async (req, res) => {
   }
 };
 
-// Получить средний рейтинг по сервису
-reviewSchema.statics.getAverageRating = async function(service = null) {
-  const match = { status: 'approved', isPublic: true };
-  if (service && service !== 'general') {
-    match.service = service;
-  }
-  
-  const result = await this.aggregate([
-    { $match: match },
-    {
-      $group: {
-        _id: null,
-        averageRating: { $avg: '$rating' },
-        totalReviews: { $sum: 1 },
-        ratingDistribution: {
-          $push: '$rating'
-        }
-      }
-    }
-  ]);
-  
-  if (result.length === 0) {
-    return { averageRating: 0, totalReviews: 0, distribution: {} };
-  }
-  
-  // Распределение рейтингов
-  const distribution = result[0].ratingDistribution.reduce((acc, rating) => {
-    acc[rating] = (acc[rating] || 0) + 1;
-    return acc;
-  }, {});
-  
-  return {
-    averageRating: Math.round(result[0].averageRating * 10) / 10,
-    totalReviews: result[0].totalReviews,
-    distribution
-  };
-};
-
 // Получить отзывы на модерацию
 reviewSchema.statics.getPendingReviews = function(limit = 50) {
   return this.find({ status: 'pending' })
@@ -273,15 +235,6 @@ reviewSchema.statics.hasUserReviewed = async function(userId, service) {
     status: { $in: ['pending', 'approved'] }
   });
   return count > 0;
-};
-
-// Получить топ отзывов (самые полезные)
-reviewSchema.statics.getTopReviews = function(limit = 10) {
-  return this.find({ status: 'approved', isPublic: true })
-    .sort({ helpfulCount: -1, rating: -1, createdAt: -1 })
-    .limit(limit)
-    .populate('userId', 'username firstName lastName')
-    .lean();
 };
 
 // ============= MIDDLEWARE (HOOKS) =============

@@ -1,5 +1,7 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const mime = require('mime-types');
@@ -11,6 +13,30 @@ const pricingRoutes = require('./routes/pricing.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
 
 const app = express();
+
+// ✅ БЕЗОПАСНОСТЬ: Helmet защищает от распространенных веб-уязвимостей
+app.use(helmet({
+  contentSecurityPolicy: false, // Отключаем CSP для Mini App
+  crossOriginEmbedderPolicy: false // Для работы в iframe Telegram
+}));
+
+// ✅ БЕЗОПАСНОСТЬ: Rate Limiting - защита от DDoS и брутфорса
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 минут
+  max: 100, // максимум 100 запросов с одного IP за 15 минут
+  message: 'Слишком много запросов с этого IP, попробуйте позже',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Применяем rate limiting ко всем запросам кроме webhook
+app.use('/api', (req, res, next) => {
+  // Пропускаем webhook от YooKassa
+  if (req.path === '/payment/webhook') {
+    return next();
+  }
+  limiter(req, res, next);
+});
 
 // CORS
 const corsOptions = {
@@ -33,8 +59,10 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+// ✅ БЕЗОПАСНОСТЬ: Уменьшаем лимит JSON с 50MB до 10MB
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Webhook (без авторизации)
 app.use('/api/payment', webhookRoutes);

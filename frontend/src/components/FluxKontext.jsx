@@ -68,6 +68,36 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       console.warn('⚠️ Файлы не выбраны');
       return;
     }
+
+    // ✅ БЕЗОПАСНОСТЬ: Валидация файлов на клиенте
+    const MAX_FILE_SIZE = 70 * 1024 * 1024; // 10MB
+    const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    
+    for (const file of selectedFiles) {
+      // Проверка размера
+      if (file.size > MAX_FILE_SIZE) {
+        const tg = window.Telegram?.WebApp;
+        const errorMsg = `❌ Файл "${file.name}" слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ). Максимум: 70 МБ`;
+        if (tg && tg.showAlert) {
+          tg.showAlert(errorMsg);
+        } else {
+          alert(errorMsg);
+        }
+        return;
+      }
+      
+      // Проверка типа
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        const tg = window.Telegram?.WebApp;
+        const errorMsg = `❌ Неподдерживаемый формат файла "${file.name}". Разрешены только: JPG, PNG, WEBP`;
+        if (tg && tg.showAlert) {
+          tg.showAlert(errorMsg);
+        } else {
+          alert(errorMsg);
+        }
+        return;
+      }
+    }
     
     setFiles(selectedFiles);
     
