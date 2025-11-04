@@ -1,7 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 const mime = require('mime-types');
+const crypto = require('crypto');
 const aiRoutes = require('./routes/ai.routes');
 const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
@@ -40,16 +42,120 @@ app.use('/api/payment', webhookRoutes);
 // Статические файлы
 app.use('/uploads', express.static('uploads'));
 
-// Публичные документы
+// ✅ CACHE-BUSTING: Генерация хешей файлов для версионирования
 const documentsDir = path.join(__dirname, '../public/files');
-app.use('/documents', express.static(documentsDir, {
-  setHeaders: (res, filePath) => {
-    const mimeType = mime.lookup(filePath) || 'application/pdf';
-    res.setHeader('Content-Type', mimeType);
-    res.setHeader('Content-Disposition', 'inline');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+const fileHashes = {};
+
+function generateFileHash(filePath) {
+  try {
+    const fileBuffer = fs.readFileSync(filePath);
+    const hashSum = crypto.createHash('md5');
+    hashSum.update(fileBuffer);
+    return hashSum.digest('hex').substring(0, 8);
+  } catch (error) {
+    console.error('❌ Ошибка генерации хеша:', error);
+    return Date.now().toString();
   }
-}));
+}
+
+// Генерируем хеши при старте сервера
+if (fs.existsSync(documentsDir)) {
+  const files = fs.readdirSync(documentsDir);
+  files.forEach(file => {
+    const filePath = path.join(documentsDir, file);
+    if (fs.statSync(filePath).isFile()) {
+      fileHashes[file] = generateFileHash(filePath);
+      console.log(`📄 ${file} → hash: ${fileHashes[file]}`);
+    }
+  });
+}
+
+// ✅ API endpoint для получения версий файлов
+app.get('/api/documents/versions', (req, res) => {
+  res.json({
+    success: true,
+    versions: fileHashes
+  });
+});
+
+// ✅ Публичные документы с правильными заголовками (NO CACHE)
+app.get('/documents/:fileName', (req, res) => {
+  try {
+    const fileName = req.params.fileName;
+    
+    // Валидация
+    if (!/^[a-zA-Z0-9_.-]+$/.test(fileName)) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+    
+    const filePath = path.join(documentsDir, fileName);
+    
+    if (!fs.existsSync(filePath)) {
+      console.error('❌ Файл не найден:', filePath);
+      return res.status(404).json({ error: 'File not found' });
+    }
+    
+    const stat = fs.statSync(filePath);
+    const mimeType = mime.lookup(filePath) || 'application/pdf';
+    
+    console.log('📄 Отдача документа:', {
+      fileName,
+      size: stat.size,
+      sizeKB: (stat.size / 1024).toFixed(2) + ' KB',
+      type: mimeType
+    });
+    
+    // ✅ КРИТИЧНО: Заголовки для предотвращения кеширования
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Length', stat.size);
+    res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+    
+    // ✅ NO CACHE - всегда запрашивать с сервера
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store');
+    
+    // CORS
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Accept-Ranges', 'bytes');
+    
+    // ✅ ETag для версионирования
+    const etag = fileHashes[fileName] || generateFileHash(filePath);
+    res.setHeader('ETag', `"${etag}"`);
+    
+    // Проверка If-None-Match (если клиент прислал старый ETag, отдаем 200 с новым файлом)
+    const clientEtag = req.headers['if-none-match'];
+    if (clientEtag && clientEtag === `"${etag}"`) {
+      console.log('✅ ETag совпал, но из-за no-cache отдаем файл заново');
+    }
+    
+    const stream = fs.createReadStream(filePath);
+    
+    stream.on('error', (err) => {
+      console.error('❌ Ошибка потока:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Error reading file' });
+      }
+    });
+    
+    stream.on('end', () => {
+      console.log('✅ Файл отправлен:', fileName);
+    });
+    
+    stream.pipe(res);
+    
+  } catch (error) {
+    console.error('❌ Ошибка при отдаче документа:', error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+});
+
+console.log('✅ Публичные документы доступны: /documents/:fileName');
+console.log('✅ Версии документов: /api/documents/versions');
 
 // Telegram режим - блокировка браузера
 app.use((req, res, next) => {
@@ -165,44 +271,6 @@ app.use('/api/user', userRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/pricing', pricingRoutes);
 app.use('/api/payment', paymentRoutes);
-
-// API Info
-// app.get('/api/info', (req, res) => {
-//   res.json({
-//     name: 'AI Models API',
-//     version: '1.0.0',
-//     mode: process.env.APP_MODE,
-//     endpoints: {
-//       ai: {
-//         klingElements: '/api/ai/kling-elements',
-//         fluxKontext: '/api/ai/flux-kontext',
-//         status: '/api/ai/status/:requestId'
-//       },
-//       user: {
-//         profile: '/api/user/profile',
-//         balance: '/api/user/balance',
-//         topup: '/api/user/topup',
-//         transactions: '/api/user/transactions',
-//         stats: '/api/user/stats'
-//       },
-//       pricing: {
-//         services: '/api/pricing/services',
-//         packages: '/api/pricing/packages'
-//       },
-//       payment: {
-//         create: '/api/payment/create',
-//         status: '/api/payment/status/:paymentId',
-//         cancel: '/api/payment/cancel/:paymentId',
-//         history: '/api/payment/history',
-//         packages: '/api/payment/packages'
-//       },
-//       documents: {
-//         terms: '/documents/terms.pdf',
-//         privacy: '/documents/politica.pdf'
-//       }
-//     }
-//   });
-// });
 
 // Error handling
 app.use((err, req, res, next) => {

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, FileText, Download } from 'lucide-react';
 
 const AboutService = ({ onBack }) => {
+  const [fileVersions, setFileVersions] = useState({});
+
   const features = [
     {
       icon: <Zap style={{ width: '48px', height: '48px' }} />,
@@ -30,20 +32,47 @@ const AboutService = ({ onBack }) => {
     { icon: <Globe />, number: '24/7', label: 'Круглосуточная работа' }
   ];
 
-  // ✅ УПРОЩЕНО: Просто формируем URL
+  // ✅ Загружаем версии файлов при монтировании
+  useEffect(() => {
+    const loadVersions = async () => {
+      try {
+        const API_BASE = process.env.REACT_APP_API_URL.replace('/api', '');
+        const response = await fetch(`${API_BASE}/api/documents/versions`);
+        const data = await response.json();
+        
+        if (data.success && data.versions) {
+          setFileVersions(data.versions);
+          console.log('✅ Версии файлов загружены:', data.versions);
+        }
+      } catch (error) {
+        console.error('❌ Ошибка загрузки версий:', error);
+        // Fallback - используем timestamp
+        setFileVersions({
+          'terms.pdf': Date.now(),
+          'politica.pdf': Date.now()
+        });
+      }
+    };
+
+    loadVersions();
+  }, []);
+
+  // ✅ Формируем URL с версионированием
   const API_BASE = process.env.REACT_APP_API_URL.replace('/api', '');
   
   const documents = [
     {
       title: 'Пользовательское соглашение',
       description: 'Условия использования сервиса',
-      url: `${API_BASE}/documents/terms.pdf`,
+      filename: 'terms.pdf',
+      url: `${API_BASE}/documents/terms.pdf?v=${fileVersions['terms.pdf'] || Date.now()}`,
       icon: <FileText />
     },
     {
       title: 'Политика конфиденциальности',
       description: 'Защита ваших персональных данных',
-      url: `${API_BASE}/documents/politica.pdf`,
+      filename: 'politica.pdf',
+      url: `${API_BASE}/documents/politica.pdf?v=${fileVersions['politica.pdf'] || Date.now()}`,
       icon: <Shield />
     }
   ];
