@@ -26,46 +26,32 @@ class ApiService {
       }
     );
 
-    // ✅ НОВЫЙ: Interceptor для обработки ошибок
+    // Interceptor для логирования ошибок
     this.api.interceptors.response.use(
       (response) => response,
       (error) => {
-        // Обработка network errors
-        if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
-          console.error('❌ Ошибка сети:', error);
-          const customError = new Error('Проблема с подключением к интернету. Проверьте соединение и попробуйте снова.\n\n Или отключите VPN/Proxy, если они используются.');
-          customError.isNetworkError = true;
-          customError.originalError = error;
-          return Promise.reject(customError);
-        }
-
-        // Обработка timeout
-        if (error.code === 'ECONNABORTED') {
-          console.error('⏰ Таймаут запроса:', error);
-          const customError = new Error('Превышено время ожидания ответа от сервера. Попробуйте позже.');
-          customError.isTimeoutError = true;
-          customError.originalError = error;
-          return Promise.reject(customError);
-        }
-
-        // Обработка ошибок сервера
         if (error.response) {
           console.error('❌ Ошибка сервера:', error.response.status, error.response.data);
+        } else if (error.code === 'ECONNABORTED') {
+          console.error('⏰ Таймаут запроса:', error);
+        } else if (error.code === 'ERR_NETWORK') {
+          console.error('❌ Ошибка сети:', error);
         }
-
         return Promise.reject(error);
       }
     );
   }
 
-  // ✅ Обертка для всех запросов с повтором при network error
+  // Обертка для всех запросов с повтором
   async _requestWithRetry(requestFn, retries = 2) {
     for (let i = 0; i <= retries; i++) {
       try {
         return await requestFn();
       } catch (error) {
-        // Если это последняя попытка или не network error - выбрасываем ошибку
-        if (i === retries || !error.isNetworkError) {
+        // Повторяем только при сетевых ошибках и таймаутах
+        const shouldRetry = (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED') && i < retries;
+        
+        if (!shouldRetry) {
           throw error;
         }
         
@@ -217,7 +203,6 @@ class ApiService {
 
   // Получить пакеты пополнения баланса
   async getPaymentPackages() {
-    // ✅ КРИТИЧНО: Используем более агрессивный retry с коротким таймаутом
     return this._requestWithRetry(async () => {
       const response = await this.api.get('/pricing/packages', {
         timeout: 10000 // 10 секунд таймаут для критичных запросов
