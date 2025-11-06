@@ -3,15 +3,27 @@ import { Upload, Image, Download, AlertCircle, CheckCircle, Loader, X, ImageIcon
 import apiService from '../services/api.service';
 
 const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
-  const [files, setFiles] = useState([]);
-  const [previews, setPreviews] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-  const [prompt, setPrompt] = useState('');
-  const [balance, setBalance] = useState(0);
-  const [loadingBalance, setLoadingBalance] = useState(true);
-  const [servicePrice, setServicePrice] = useState(65);
+  // ✅ ГРУППИРУЕМ СОСТОЯНИЯ ЛОГИЧЕСКИ
+  const [ui, setUi] = useState({
+    loading: false,
+    error: null,
+    result: null
+  });
+
+  const [payment, setPayment] = useState({
+    balance: 0,
+    loadingBalance: true,
+    servicePrice: 65,
+    isProcessing: false,      // ✅ БЛОКИРОВКА ПОВТОРНЫХ ЗАПРОСОВ
+    pendingCost: 0             // ✅ ОТСЛЕЖИВАНИЕ ОЖИДАЮЩИХ ПЛАТЕЖЕЙ
+  });
+
+  const [form, setForm] = useState({
+    files: [],
+    previews: [],
+    prompt: ''
+  });
+
   const [options] = useState({
     model: 'pro',
     guidanceScale: 3.5,
@@ -23,6 +35,9 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     isSync: false
   });
 
+  // ✅ ВЫЧИСЛЯЕМОЕ ЗНАЧЕНИЕ - НЕ СОСТОЯНИЕ
+  const availableBalance = payment.balance - payment.pendingCost;
+
   useEffect(() => {
     loadBalance();
     loadServicePrice();
@@ -30,32 +45,58 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
   const loadBalance = async () => {
     try {
-      setLoadingBalance(true);
+      setPayment(prev => ({ ...prev, loadingBalance: true }));
       const response = await apiService.getBalance();
       if (response.success) {
-        setBalance(response.balance);
+        setPayment(prev => ({ ...prev, balance: response.balance }));
       }
     } catch (error) {
       console.error('Ошибка загрузки баланса:', error);
     } finally {
-      setLoadingBalance(false);
+      setPayment(prev => ({ ...prev, loadingBalance: false }));
     }
   };
 
   const loadServicePrice = async () => {
     try {
       const response = await apiService.getPriceList();
-      if (response.success && response.services && response.services['flux-kontext']) {
-        setServicePrice(response.services['flux-kontext'].price);
+      if (response.success && response.services?.['flux-kontext']) {
+        setPayment(prev => ({ 
+          ...prev, 
+          servicePrice: response.services['flux-kontext'].price 
+        }));
         console.log('✅ Цена Flux Kontext загружена:', response.services['flux-kontext'].price);
       } else {
         console.warn('⚠️ Цена не найдена в ответе, используем fallback: 65₽');
-        setServicePrice(65); // Fallback значение
       }
     } catch (error) {
       console.error('❌ Ошибка загрузки цен, используем fallback 65₽:', error);
-      setServicePrice(65); // ✅ КРИТИЧНО: Всегда устанавливаем цену
     }
+  };
+
+  /**
+   * ✅ ОТДЕЛЬНАЯ ФУНКЦИЯ ВАЛИДАЦИИ - SENIOR ПРАКТИКА
+   * Легко тестировать и переиспользовать
+   */
+  const validateFile = (file) => {
+    const MAX_FILE_SIZE = 70 * 1024 * 1024;
+    const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
+    if (file.size > MAX_FILE_SIZE) {
+      return {
+        valid: false,
+        error: `❌ Файл "${file.name}" слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ). Максимум: 70 МБ`
+      };
+    }
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return {
+        valid: false,
+        error: `❌ Неподдерживаемый формат файла "${file.name}". Разрешены только: JPG, PNG, WEBP`
+      };
+    }
+
+    return { valid: true };
   };
 
   const handleFileChange = (e) => {
@@ -69,37 +110,23 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       return;
     }
 
-    // ✅ БЕЗОПАСНОСТЬ: Валидация файлов на клиенте
-    const MAX_FILE_SIZE = 70 * 1024 * 1024; // 10MB
-    const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    
+    // ✅ Используем функцию валидации
     for (const file of selectedFiles) {
-      // Проверка размера
-      if (file.size > MAX_FILE_SIZE) {
-        const tg = window.Telegram?.WebApp;
-        const errorMsg = `❌ Файл "${file.name}" слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ). Максимум: 70 МБ`;
-        if (tg && tg.showAlert) {
-          tg.showAlert(errorMsg);
+      const validation = validateFile(file);
+      if (!validation.valid) {
+        if (tg?.showAlert) {
+          tg.showAlert(validation.error);
         } else {
-          alert(errorMsg);
-        }
-        return;
-      }
-      
-      // Проверка типа
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        const tg = window.Telegram?.WebApp;
-        const errorMsg = `❌ Неподдерживаемый формат файла "${file.name}". Разрешены только: JPG, PNG, WEBP`;
-        if (tg && tg.showAlert) {
-          tg.showAlert(errorMsg);
-        } else {
-          alert(errorMsg);
+          alert(validation.error);
         }
         return;
       }
     }
     
-    setFiles(selectedFiles);
+    setForm(prev => ({ 
+      ...prev, 
+      files: selectedFiles 
+    }));
     
     const newPreviews = selectedFiles.map(file => {
       const url = URL.createObjectURL(file);
@@ -107,16 +134,23 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       return url;
     });
     
-    setPreviews(newPreviews);
-    setResult(null);
-    setError(null);
+    setForm(prev => ({ 
+      ...prev, 
+      previews: newPreviews 
+    }));
+    setUi(prev => ({ 
+      ...prev, 
+      result: null, 
+      error: null 
+    }));
   };
 
   const removeImage = (index) => {
-    const newFiles = files.filter((_, i) => i !== index);
-    const newPreviews = previews.filter((_, i) => i !== index);
-    setFiles(newFiles);
-    setPreviews(newPreviews);
+    setForm(prev => ({
+      ...prev,
+      files: prev.files.filter((_, i) => i !== index),
+      previews: prev.previews.filter((_, i) => i !== index)
+    }));
   };
 
   const handleDownload = async (url, filename) => {
@@ -190,80 +224,139 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     }
   };
 
+  /**
+   * ✅ ПРАВИЛЬНАЯ СТРУКТУРА ASYNC ФУНКЦИИ
+   * Guard clauses → Блокировка → Сохранение состояния → 
+   * Оптимистичное обновление → Try-catch-finally → Откат
+   */
   const handleSubmit = async () => {
-    if (files.length === 0) {
-      setError('Пожалуйста, выберите хотя бы одно изображение');
+    // 1️⃣ GUARD CLAUSES - все проверки в начале
+    if (form.files.length === 0) {
+      setUi(prev => ({ 
+        ...prev, 
+        error: 'Пожалуйста, выберите хотя бы одно изображение' 
+      }));
       return;
     }
 
-    if (!prompt.trim()) {
-      setError('Пожалуйста, введите промпт');
+    if (!form.prompt.trim()) {
+      setUi(prev => ({ 
+        ...prev, 
+        error: 'Пожалуйста, введите промпт' 
+      }));
       return;
     }
 
-    if (balance < servicePrice) {
-      setError(`Недостаточно средств. Требуется ${servicePrice}₽, у вас ${balance}₽`);
+    // ✅ КРИТИЧНОЕ: Проверка баланса с учетом ожидающих платежей
+    if (availableBalance < payment.servicePrice) {
+      setUi(prev => ({ 
+        ...prev, 
+        error: `Недостаточно средств. Требуется ${payment.servicePrice}₽, доступно ${availableBalance}₽` 
+      }));
       return;
     }
 
-    setLoading(true);
-    setError(null);
-    setResult(null);
+    // ✅ КРИТИЧНОЕ: Блокировка повторных запросов
+    if (payment.isProcessing) {
+      console.warn('⚠️ Запрос уже в обработке, повторные клики игнорируются');
+      return;
+    }
+
+    // 2️⃣ БЛОКИРОВКА ИНТЕРФЕЙСА
+    setPayment(prev => ({ ...prev, isProcessing: true }));
+    setUi(prev => ({ ...prev, loading: true, error: null, result: null }));
+
+    // 3️⃣ СОХРАНЕНИЕ ПРЕДЫДУЩЕГО СОСТОЯНИЯ для отката
+    const previousBalance = payment.balance;
+    const newPendingCost = payment.pendingCost + payment.servicePrice;
     
-    const previousBalance = balance;
-    setBalance(prev => prev - servicePrice);
+    // 4️⃣ ОПТИМИСТИЧНОЕ ОБНОВЛЕНИЕ
+    setPayment(prev => ({ 
+      ...prev, 
+      balance: prev.balance - payment.servicePrice,
+      pendingCost: newPendingCost
+    }));
     
     if (onBalanceUpdate) {
-      onBalanceUpdate(-servicePrice);
+      onBalanceUpdate(-payment.servicePrice);
     }
     
     try {
+      // 5️⃣ UI FEEDBACK
       tg?.MainButton.showProgress();
-      const response = await apiService.fluxKontext(files, prompt, options);
+
+      // 6️⃣ ОСНОВНОЙ ЗАПРОС
+      const response = await apiService.fluxKontext(form.files, form.prompt, options);
       
+      // 7️⃣ ПРОВЕРКА ОТВЕТА
       if (response.success && response.output) {
-        setResult(response.output);
+        setUi(prev => ({ ...prev, result: response.output }));
+
+        // ✅ СЕРВЕР ВЕРНУЛ ТОЧНЫЙ БАЛАНС - используем его
         if (response.balance !== undefined) {
-          setBalance(response.balance);
+          setPayment(prev => ({ 
+            ...prev, 
+            balance: response.balance,
+            pendingCost: 0  // ✅ Очищаем очередь ожидающих платежей
+          }));
+          
           if (onBalanceUpdate) {
             onBalanceUpdate(0, response.balance);
           }
         }
-        tg?.showAlert('✅ Изображение успешно обработано!.\n\n📥 Не забудьте скачать результат, чтобы не потерять его.');
+
+        tg?.showAlert('✅ Изображение успешно обработано!\n\n📥 Не забудьте скачать результат, чтобы не потерять его.');
       } else {
-        setBalance(previousBalance);
-        if (onBalanceUpdate) {
-          onBalanceUpdate(servicePrice);
-        }
-        setError('Ошибка обработки изображения');
+        throw new Error('Ошибка обработки изображения');
       }
+
     } catch (err) {
-      console.error('❌ Ошибка:', err);
-      setBalance(previousBalance);
+      // 8️⃣ ОТКАТЫВАЕМ ИЗМЕНЕНИЯ ПРИ ОШИБКЕ
+      setPayment(prev => ({ 
+        ...prev, 
+        balance: previousBalance,
+        pendingCost: Math.max(0, newPendingCost - payment.servicePrice)
+      }));
+
       if (onBalanceUpdate) {
-        onBalanceUpdate(servicePrice);
+        onBalanceUpdate(payment.servicePrice);
       }
-      
-      const errorMsg = err.response?.data?.error || err.message || 'Произошла ошибка при обработке';
-      setError(errorMsg);
-      
+
+      // ✅ СПЕЦИАЛЬНАЯ ОБРАБОТКА РАЗНЫХ ОШИБОК
+      console.error('❌ Ошибка:', {
+        status: err.response?.status,
+        data: err.response?.data,
+        message: err.message
+      });
+
+      let userMessage = err.response?.data?.error || err.message || 'Произошла ошибка при обработке';
+      setUi(prev => ({ ...prev, error: userMessage }));
+
+      // Специальная обработка для конкретных ошибок
       if (err.response?.status === 402) {
+        // Ошибка баланса - перезагружаем с сервера
         loadBalance();
+        setPayment(prev => ({ ...prev, pendingCost: 0 }));
         if (onBalanceUpdate) {
           onBalanceUpdate();
         }
+      } else if (err.response?.status === 429) {
+        userMessage = 'Слишком много запросов. Подождите немного';
+      } else if (err.code === 'ECONNABORTED') {
+        userMessage = 'Таймаут. Проверьте интернет соединение';
       }
-      
-      tg?.showAlert('❌ ' + errorMsg);
+
+      tg?.showAlert('❌ ' + userMessage);
+
     } finally {
-      setLoading(false);
+      // 9️⃣ РАЗБЛОКИРОВКА ИНТЕРФЕЙСА (выполнится в ЛЮБОМ случае)
+      setUi(prev => ({ ...prev, loading: false }));
+      setPayment(prev => ({ ...prev, isProcessing: false }));
       tg?.MainButton.hideProgress();
     }
   };
 
-  // ✅ Обработчик перехода на страницу пополнения
   const handleGoToBalance = () => {
-    // Эмулируем событие для App.jsx
     window.dispatchEvent(new CustomEvent('navigate-to-balance'));
   };
 
@@ -273,6 +366,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)',
       paddingBottom: '100px'
     }}>
+      {/* HEADER */}
       <div style={{
         background: 'white',
         borderBottom: '1px solid #e5e7eb',
@@ -331,11 +425,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         </div>
       </div>
 
+      {/* MAIN CONTENT */}
       <div style={{
         maxWidth: '900px',
         margin: '0 auto',
         padding: '32px 20px'
       }}>
+        {/* UPLOAD SECTION */}
         <div style={{
           background: 'white',
           borderRadius: '16px',
@@ -360,73 +456,72 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             </h3>
           </div>
 
-        <label style={{
-               display: 'flex',
-               flexDirection: 'column',
-               alignItems: 'center',
-               justifyContent: 'center',
-               border: '2px dashed #d1d5db',
-               borderRadius: '12px',
-               padding: '24px 12px',
-               cursor: loading ? 'not-allowed' : 'pointer',
-               transition: 'all 0.3s',
-               background: loading ? '#f9fafb' : '#fafafa',
-               opacity: loading ? 0.6 : 1,
-               WebkitTapHighlightColor: 'transparent'
-           }}
-           onMouseEnter={(e) => {
-             if (!loading) {
-               e.currentTarget.style.borderColor = '#A78BFA';
-               e.currentTarget.style.background = '#faf5ff';
-             }
-           }}
-           onMouseLeave={(e) => {
-             if (!loading) {
-               e.currentTarget.style.borderColor = '#d1d5db';
-               e.currentTarget.style.background = '#fafafa';
-             }
-           }}>
-             <input
-               type="file"
-               accept="image/*"
-               onChange={handleFileChange}
-               disabled={loading}
-               style={{ display: 'none' }}
-             />
-             <Upload style={{
-               width: '48px',
-               height: '48px',
-               color: '#A78BFA',
-               marginBottom: '12px'
-             }} />
-             <span style={{
-               fontSize: '16px',
-               fontWeight: '600',
-               color: '#1f2937',
-               marginBottom: '4px',
-               textAlign: 'center'
-             }}>
-               Выберите изображение
-             </span>
-             <span style={{
-               fontSize: '14px',
-               color: '#6b7280',
-               textAlign: 'center'
-             }}>
-               Нажмите для выбора из галереи
-             </span>
-           </label>
- 
+          <label style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '2px dashed #d1d5db',
+            borderRadius: '12px',
+            padding: '24px 12px',
+            cursor: ui.loading ? 'not-allowed' : 'pointer',
+            transition: 'all 0.3s',
+            background: ui.loading ? '#f9fafb' : '#fafafa',
+            opacity: ui.loading ? 0.6 : 1,
+            WebkitTapHighlightColor: 'transparent'
+          }}
+          onMouseEnter={(e) => {
+            if (!ui.loading) {
+              e.currentTarget.style.borderColor = '#A78BFA';
+              e.currentTarget.style.background = '#faf5ff';
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!ui.loading) {
+              e.currentTarget.style.borderColor = '#d1d5db';
+              e.currentTarget.style.background = '#fafafa';
+            }
+          }}>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              disabled={ui.loading}
+              style={{ display: 'none' }}
+            />
+            <Upload style={{
+              width: '48px',
+              height: '48px',
+              color: '#A78BFA',
+              marginBottom: '12px'
+            }} />
+            <span style={{
+              fontSize: '16px',
+              fontWeight: '600',
+              color: '#1f2937',
+              marginBottom: '4px',
+              textAlign: 'center'
+            }}>
+              Выберите изображение
+            </span>
+            <span style={{
+              fontSize: '14px',
+              color: '#6b7280',
+              textAlign: 'center'
+            }}>
+              Нажмите для выбора из галереи
+            </span>
+          </label>
 
-
-          {previews.length > 0 && (
+          {/* PREVIEW GRID */}
+          {form.previews.length > 0 && (
             <div style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
               gap: '16px',
               marginTop: '24px'
             }}>
-              {previews.map((preview, index) => (
+              {form.previews.map((preview, index) => (
                 <div key={index} style={{
                   position: 'relative',
                   borderRadius: '12px',
@@ -445,7 +540,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                   />
                   <button
                     onClick={() => removeImage(index)}
-                    disabled={loading}
+                    disabled={ui.loading}
                     style={{
                       position: 'absolute',
                       top: '8px',
@@ -458,15 +553,15 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      cursor: loading ? 'not-allowed' : 'pointer',
+                      cursor: ui.loading ? 'not-allowed' : 'pointer',
                       transition: 'all 0.2s',
-                      opacity: loading ? 0.5 : 1
+                      opacity: ui.loading ? 0.5 : 1
                     }}
                     onMouseEnter={(e) => {
-                      if (!loading) e.currentTarget.style.background = 'rgba(0,0,0,0.9)';
+                      if (!ui.loading) e.currentTarget.style.background = 'rgba(0,0,0,0.9)';
                     }}
                     onMouseLeave={(e) => {
-                      if (!loading) e.currentTarget.style.background = 'rgba(0,0,0,0.7)';
+                      if (!ui.loading) e.currentTarget.style.background = 'rgba(0,0,0,0.7)';
                     }}
                   >
                     <X style={{ width: '16px', height: '16px', color: 'white' }} />
@@ -477,6 +572,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           )}
         </div>
 
+        {/* PROMPT SECTION */}
         <div style={{
           background: 'white',
           borderRadius: '16px',
@@ -494,10 +590,10 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             Описание (что изменить/добавить)
           </label>
           <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            value={form.prompt}
+            onChange={(e) => setForm(prev => ({ ...prev, prompt: e.target.value }))}
             placeholder="Например: Восстановить детали, добавить яркости, убрать царапины"
-            disabled={loading}
+            disabled={ui.loading}
             rows={4}
             style={{
               width: '100%',
@@ -508,7 +604,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               resize: 'vertical',
               fontFamily: 'inherit',
               transition: 'border-color 0.2s',
-              background: loading ? '#f9fafb' : 'white',
+              background: ui.loading ? '#f9fafb' : 'white',
               boxSizing: 'border-box'
             }}
             onFocus={(e) => e.target.style.borderColor = '#A78BFA'}
@@ -516,6 +612,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           />
         </div>
 
+        {/* TIPS SECTION */}
         <div style={{
           background: 'white',
           borderRadius: '16px',
@@ -590,7 +687,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
         </div>
 
-        {error && (
+        {/* ERROR MESSAGE */}
+        {ui.error && (
           <div style={{
             background: '#fee',
             border: '1px solid #fcc',
@@ -602,11 +700,12 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             gap: '12px'
           }}>
             <AlertCircle style={{ width: '20px', height: '20px', color: '#dc2626', flexShrink: 0 }} />
-            <span style={{ color: '#dc2626', fontSize: '15px' }}>{error}</span>
+            <span style={{ color: '#dc2626', fontSize: '15px' }}>{ui.error}</span>
           </div>
         )}
 
-        {result && (
+        {/* RESULT SECTION */}
+        {ui.result && (
           <div style={{
             background: 'white',
             borderRadius: '16px',
@@ -631,13 +730,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               </h3>
             </div>
             
-            {Array.isArray(result) ? (
+            {Array.isArray(ui.result) ? (
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                 gap: '20px'
               }}>
-                {result.map((img, index) => (
+                {ui.result.map((img, index) => (
                   <div key={index} style={{
                     background: '#f9fafb',
                     borderRadius: '12px',
@@ -716,7 +815,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                   boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
                 }}>
                   <img
-                    src={result}
+                    src={ui.result}
                     alt="Result"
                     style={{
                       width: '100%',
@@ -728,7 +827,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                   />
                 </div>
                 <button
-                  onClick={() => handleDownload(result, `flux-result.${options.outputFormat}`)}
+                  onClick={() => handleDownload(ui.result, `flux-result.${options.outputFormat}`)}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -761,7 +860,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
         )}
 
-        {loading && (
+        {/* LOADING INFO */}
+        {ui.loading && (
           <div style={{
             background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)',
             border: '2px solid #d8b4fe',
@@ -816,38 +916,39 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
         )}
 
+        {/* BALANCE DISPLAY */}
         <div style={{ marginBottom: '16px' }}>
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '16px',
-            background: balance < servicePrice ? '#fef2f2' : '#f0fdf4',
+            background: availableBalance < payment.servicePrice ? '#fef2f2' : '#f0fdf4',
             borderRadius: '12px',
             marginBottom: '16px',
-            border: balance < servicePrice ? '2px solid #fca5a5' : '2px solid #86efac'
+            border: availableBalance < payment.servicePrice ? '2px solid #fca5a5' : '2px solid #86efac'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Wallet style={{ width: '20px', height: '20px', color: balance < servicePrice ? '#dc2626' : '#16a34a' }} />
-              <span style={{ fontWeight: '600', color: balance < servicePrice ? '#dc2626' : '#16a34a' }}>
-                {loadingBalance ? 'Загрузка...' : `Ваш баланс: ${balance}₽`}
+              <Wallet style={{ width: '20px', height: '20px', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }} />
+              <span style={{ fontWeight: '600', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }}>
+                {payment.loadingBalance ? 'Загрузка...' : `Ваш баланс: ${payment.balance}₽ (доступно: ${availableBalance}₽)`}
               </span>
             </div>
             <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
-              Стоимость: {servicePrice}₽
+              Стоимость: {payment.servicePrice}₽
             </div>
           </div>
         </div>
 
-        {/* ✅ ИСПРАВЛЕНО: Две разные кнопки в зависимости от баланса */}
-        {balance < servicePrice && !loadingBalance ? (
+        {/* SUBMIT BUTTONS */}
+        {availableBalance < payment.servicePrice && !payment.loadingBalance ? (
           <button
             onClick={handleGoToBalance}
-            disabled={loading}
+            disabled={ui.loading || payment.isProcessing}
             style={{
               width: '100%',
               padding: '18px',
-              background: loading 
+              background: ui.loading || payment.isProcessing
                 ? '#d1d5db' 
                 : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
               color: 'white',
@@ -855,22 +956,22 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               borderRadius: '12px',
               fontSize: '18px',
               fontWeight: 'bold',
-              cursor: loading ? 'not-allowed' : 'pointer',
+              cursor: (ui.loading || payment.isProcessing) ? 'not-allowed' : 'pointer',
               transition: 'all 0.3s',
-              boxShadow: loading ? 'none' : '0 4px 12px rgba(245,158,11,0.3)',
+              boxShadow: (ui.loading || payment.isProcessing) ? 'none' : '0 4px 12px rgba(245,158,11,0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px'
             }}
             onMouseEnter={(e) => {
-              if (!loading) {
+              if (!ui.loading && !payment.isProcessing) {
                 e.currentTarget.style.transform = 'translateY(-2px)';
                 e.currentTarget.style.boxShadow = '0 6px 16px rgba(245,158,11,0.4)';
               }
             }}
             onMouseLeave={(e) => {
-              if (!loading) {
+              if (!ui.loading && !payment.isProcessing) {
                 e.currentTarget.style.transform = 'translateY(0)';
                 e.currentTarget.style.boxShadow = '0 4px 12px rgba(245,158,11,0.3)';
               }
@@ -882,11 +983,11 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         ) : (
           <button
             onClick={handleSubmit}
-            disabled={loading || files.length === 0 || !prompt.trim() || loadingBalance}
+            disabled={ui.loading || form.files.length === 0 || !form.prompt.trim() || payment.loadingBalance || payment.isProcessing}
             style={{
               width: '100%',
               padding: '18px',
-              background: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+              background: (ui.loading || form.files.length === 0 || !form.prompt.trim() || payment.loadingBalance || payment.isProcessing)
                 ? '#d1d5db'
                 : 'linear-gradient(135deg, #A78BFA 0%, #8b5cf6 100%)',
               color: 'white',
@@ -894,9 +995,9 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               borderRadius: '12px',
               fontSize: '18px',
               fontWeight: 'bold',
-              cursor: (loading || files.length === 0 || !prompt.trim() || loadingBalance) ? 'not-allowed' : 'pointer',
+              cursor: (ui.loading || form.files.length === 0 || !form.prompt.trim() || payment.loadingBalance || payment.isProcessing) ? 'not-allowed' : 'pointer',
               transition: 'all 0.3s',
-              boxShadow: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+              boxShadow: (ui.loading || form.files.length === 0 || !form.prompt.trim() || payment.loadingBalance || payment.isProcessing)
                 ? 'none'
                 : '0 4px 12px rgba(167,139,250,0.3)',
               display: 'flex',
@@ -905,19 +1006,19 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               gap: '10px'
             }}
             onMouseEnter={(e) => {
-              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+              if (!ui.loading && form.files.length > 0 && form.prompt.trim() && !payment.loadingBalance && !payment.isProcessing) {
                 e.currentTarget.style.transform = 'translateY(-2px)';
                 e.currentTarget.style.boxShadow = '0 6px 16px rgba(167,139,250,0.4)';
               }
             }}
             onMouseLeave={(e) => {
-              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+              if (!ui.loading && form.files.length > 0 && form.prompt.trim() && !payment.loadingBalance && !payment.isProcessing) {
                 e.currentTarget.style.transform = 'translateY(0)';
                 e.currentTarget.style.boxShadow = '0 4px 12px rgba(167,139,250,0.3)';
               }
             }}
           >
-            {loading ? (
+            {ui.loading ? (
               <>
                 <Loader style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }} />
                 Обработка...

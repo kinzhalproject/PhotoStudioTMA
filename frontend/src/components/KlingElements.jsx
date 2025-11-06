@@ -11,7 +11,9 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   const [prompt, setPrompt] = useState('');
   const [balance, setBalance] = useState(0);
   const [loadingBalance, setLoadingBalance] = useState(true);
-  const [servicePrice, setServicePrice] = useState(135); // ✅ Цена с бэкенда (fallback 135)
+  const [servicePrice, setServicePrice] = useState(135);
+  const [isProcessing, setIsProcessing] = useState(false); // Блокировка повторных запросов
+  const [pendingCost, setPendingCost] = useState(0); // Отслеживание ожидающих платежей
   const [options] = useState({
     duration: 5,
     aspectRatio: '16:9',
@@ -20,7 +22,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     model: 'standard'
   });
 
-  // ✅ Загрузка баланса и цен при монтировании
   useEffect(() => {
     loadBalance();
     loadServicePrice();
@@ -40,7 +41,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     }
   };
 
-  // ✅ Загрузка цены с бэкенда
   const loadServicePrice = async () => {
     try {
       const response = await apiService.getPriceList();
@@ -49,18 +49,18 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
         console.log('✅ Цена Kling Elements загружена:', response.services['kling-elements'].price);
       } else {
         console.warn('⚠️ Цена не найдена в ответе, используем fallback: 135₽');
-        setServicePrice(135); // Fallback значение
+        setServicePrice(135);
       }
     } catch (error) {
       console.error('❌ Ошибка загрузки цен, используем fallback 135₽:', error);
-      setServicePrice(135); // ✅ КРИТИЧНО: Всегда устанавливаем цену
+      setServicePrice(135);
     }
   };
 
- const handleFileChange = (e) => {
+  // ✅ ИСПРАВЛЕННАЯ handleFileChange - только валидация и выбор файлов
+  const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files).slice(0, 1);
     
-    // ✅ Логирование для отладки
     console.log('📱 Выбрано файлов:', selectedFiles.length);
     console.log('📱 Файлы:', selectedFiles.map(f => ({ name: f.name, type: f.type, size: f.size })));
     
@@ -70,13 +70,12 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     }
 
     // ✅ БЕЗОПАСНОСТЬ: Валидация файлов на клиенте
-    const MAX_FILE_SIZE = 70 * 1024 * 1024; // 10MB
+    const MAX_FILE_SIZE = 70 * 1024 * 1024; // 70MB
     const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     
     for (const file of selectedFiles) {
       // Проверка размера
       if (file.size > MAX_FILE_SIZE) {
-        const tg = window.Telegram?.WebApp;
         const errorMsg = `❌ Файл "${file.name}" слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ). Максимум: 70 МБ`;
         if (tg && tg.showAlert) {
           tg.showAlert(errorMsg);
@@ -88,7 +87,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       
       // Проверка типа
       if (!ALLOWED_TYPES.includes(file.type)) {
-        const tg = window.Telegram?.WebApp;
         const errorMsg = `❌ Неподдерживаемый формат файла "${file.name}". Разрешены только: JPG, PNG, WEBP`;
         if (tg && tg.showAlert) {
           tg.showAlert(errorMsg);
@@ -112,13 +110,11 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     setError(null);
   };
 
-    const handleDownload = async (url, filename) => {
+  const handleDownload = async (url, filename) => {
     try {
-      // ✅ 1. Проверяем, запущено ли в Telegram
       if (window.Telegram?.WebApp?.downloadFile) {
         console.log('📱 Скачивание через Telegram API');
         
-        // Используем встроенный метод Telegram
         window.Telegram.WebApp.downloadFile({
           url: url,
           file_name: filename || 'video.mp4'
@@ -136,7 +132,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
         return;
       }
 
-      // ✅ 2. Fallback для веб-версии (через прокси)
       console.log('🌐 Скачивание через прокси (веб-версия)');
       
       const response = await fetch(
@@ -169,7 +164,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     } catch (error) {
       console.error('❌ Ошибка скачивания:', error);
       
-      // ✅ 3. Последний fallback - открыть в новой вкладке
       if (tg?.showAlert) {
         tg.showAlert('Не удалось скачать файл. Попробуем открыть в новой вкладке...');
       }
@@ -186,6 +180,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       }, 1000);
     }
   };
+
   const removeImage = (index) => {
     const newFiles = files.filter((_, i) => i !== index);
     const newPreviews = previews.filter((_, i) => i !== index);
@@ -193,6 +188,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     setPreviews(newPreviews);
   };
 
+  // ✅ ИСПРАВЛЕННЫЙ handleSubmit
   const handleSubmit = async () => {
     if (files.length === 0) {
       setError('Пожалуйста, выберите хотя бы одно изображение');
@@ -204,21 +200,31 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       return;
     }
 
-    // ✅ Проверка баланса с учетом цены с бэкенда
-    if (balance < servicePrice) {
-      setError(`Недостаточно средств. Требуется ${servicePrice}₽, у вас ${balance}₽`);
+    // ✅ КРИТИЧНОЕ: Проверка баланса с учетом ожидающих платежей
+    const availableBalance = balance - pendingCost;
+    if (availableBalance < servicePrice) {
+      setError(`Недостаточно средств. Требуется ${servicePrice}₽, доступно ${availableBalance}₽`);
       return;
     }
 
+    // ✅ КРИТИЧНОЕ: Блокировка повторных запросов
+    if (isProcessing) {
+      console.warn('⚠️ Запрос уже в обработке, повторные клики игнорируются');
+      return;
+    }
+
+    setIsProcessing(true); // ✅ Блокируем обработку
     setLoading(true);
     setError(null);
     setResult(null);
     
-    // Мгновенно уменьшаем баланс на UI (оптимистичное обновление)
+    // ✅ Добавляем стоимость в очередь ожидающих платежей
+    const newPendingCost = pendingCost + servicePrice;
+    setPendingCost(newPendingCost);
+    
     const previousBalance = balance;
     setBalance(prev => prev - servicePrice);
     
-    // Обновляем баланс в родительском компоненте
     if (onBalanceUpdate) {
       onBalanceUpdate(-servicePrice);
     }
@@ -229,10 +235,11 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       
       if (response.success && response.output) {
         setResult(response.output);
-        // Обновляем баланс из ответа сервера (точное значение)
+        
+        // ✅ КРИТИЧНОЕ: Обновляем баланс из ответа сервера (точное значение)
         if (response.balance !== undefined) {
           setBalance(response.balance);
-          // Синхронизируем с родителем
+          setPendingCost(0); // ✅ Очищаем очередь ожидающих платежей
           if (onBalanceUpdate) {
             onBalanceUpdate(0, response.balance);
           }
@@ -241,6 +248,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       } else {
         // Возвращаем баланс обратно при ошибке
         setBalance(previousBalance);
+        setPendingCost(Math.max(0, newPendingCost - servicePrice)); // ✅ Уменьшаем очередь
         if (onBalanceUpdate) {
           onBalanceUpdate(servicePrice);
         }
@@ -248,33 +256,40 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       }
     } catch (err) {
       console.error('❌ Ошибка:', err);
-      // Возвращаем баланс обратно при ошибке
+      
       setBalance(previousBalance);
+      setPendingCost(Math.max(0, newPendingCost - servicePrice)); // ✅ Уменьшаем очередь
+      
       if (onBalanceUpdate) {
-        onBalanceUpdate(servicePrice); // Возвращаем обратно
+        onBalanceUpdate(servicePrice);
       }
       
       const errorMsg = err.response?.data?.error || err.message || 'Произошла ошибка при генерации';
       setError(errorMsg);
       
-      // Если это ошибка недостаточного баланса, обновляем баланс с сервера
       if (err.response?.status === 402) {
         loadBalance();
+        setPendingCost(0); // ✅ Очищаем очередь при ошибке баланса
         if (onBalanceUpdate) {
-          onBalanceUpdate(); // Перезагружаем с сервера
+          onBalanceUpdate();
         }
       }
       
       tg?.showAlert('❌ ' + errorMsg);
     } finally {
       setLoading(false);
+      setIsProcessing(false); // ✅ Разблокируем обработку
       tg?.MainButton.hideProgress();
     }
   };
+
   const handleGoToBalance = () => {
-    // Эмулируем событие для App.jsx
     window.dispatchEvent(new CustomEvent('navigate-to-balance'));
   };
+
+  // ✅ Вычисляем доступный баланс
+  const availableBalance = balance - pendingCost;
+
   return (
     <div style={{
       minHeight: '100vh',
@@ -371,19 +386,19 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             </h3>
           </div>
 
-       <label style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px dashed #d1d5db',
-              borderRadius: '12px',
-              padding: '24px 12px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              transition: 'all 0.3s',
-              background: loading ? '#f9fafb' : '#fafafa',
-              opacity: loading ? 0.6 : 1,
-              WebkitTapHighlightColor: 'transparent'
+          <label style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '2px dashed #d1d5db',
+            borderRadius: '12px',
+            padding: '24px 12px',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            transition: 'all 0.3s',
+            background: loading ? '#f9fafb' : '#fafafa',
+            opacity: loading ? 0.6 : 1,
+            WebkitTapHighlightColor: 'transparent'
           }}
           onMouseEnter={(e) => {
             if (!loading) {
@@ -569,8 +584,6 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               </p>
             </div>
 
-            
-
             <div style={{
               padding: '14px 16px',
               background: '#f0fdf4',
@@ -587,8 +600,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               </p>
             </div>
 
-            
-             <div style={{
+            <div style={{
               padding: '14px 16px',
               background: '#fef2f2',
               borderLeft: '4px solid #ef4444',
@@ -770,15 +782,15 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '16px',
-            background: balance < servicePrice ? '#fef2f2' : '#f0fdf4',
+            background: availableBalance < servicePrice ? '#fef2f2' : '#f0fdf4', // ✅ ИСПРАВЛЕНО
             borderRadius: '12px',
             marginBottom: '16px',
-            border: balance < servicePrice ? '2px solid #fca5a5' : '2px solid #86efac'
+            border: availableBalance < servicePrice ? '2px solid #fca5a5' : '2px solid #86efac' // ✅ ИСПРАВЛЕНО
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Wallet style={{ width: '20px', height: '20px', color: balance < servicePrice ? '#dc2626' : '#16a34a' }} />
-              <span style={{ fontWeight: '600', color: balance < servicePrice ? '#dc2626' : '#16a34a' }}>
-                {loadingBalance ? 'Загрузка...' : `Ваш баланс: ${balance}₽`}
+              <Wallet style={{ width: '20px', height: '20px', color: availableBalance < servicePrice ? '#dc2626' : '#16a34a' }} />
+              <span style={{ fontWeight: '600', color: availableBalance < servicePrice ? '#dc2626' : '#16a34a' }}>
+                {loadingBalance ? 'Загрузка...' : `Ваш баланс: ${balance}₽ (доступно: ${availableBalance}₽)`}
               </span>
             </div>
             <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
@@ -787,15 +799,15 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
         </div>
 
-        {/* ✅ ИСПРАВЛЕНО: Две разные кнопки в зависимости от баланса */}
-        {balance < servicePrice && !loadingBalance ? (
+        {/* ✅ ИСПРАВЛЕННЫЕ КНОПКИ */}
+        {availableBalance < servicePrice && !loadingBalance ? (
           <button
             onClick={handleGoToBalance}
-            disabled={loading}
+            disabled={loading || isProcessing}
             style={{
               width: '100%',
               padding: '18px',
-              background: loading 
+              background: loading || isProcessing
                 ? '#d1d5db' 
                 : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
               color: 'white',
@@ -803,22 +815,22 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               borderRadius: '12px',
               fontSize: '18px',
               fontWeight: 'bold',
-              cursor: loading ? 'not-allowed' : 'pointer',
+              cursor: (loading || isProcessing) ? 'not-allowed' : 'pointer',
               transition: 'all 0.3s',
-              boxShadow: loading ? 'none' : '0 4px 12px rgba(245,158,11,0.3)',
+              boxShadow: (loading || isProcessing) ? 'none' : '0 4px 12px rgba(245,158,11,0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px'
             }}
             onMouseEnter={(e) => {
-              if (!loading) {
+              if (!loading && !isProcessing) {
                 e.currentTarget.style.transform = 'translateY(-2px)';
                 e.currentTarget.style.boxShadow = '0 6px 16px rgba(245,158,11,0.4)';
               }
             }}
             onMouseLeave={(e) => {
-              if (!loading) {
+              if (!loading && !isProcessing) {
                 e.currentTarget.style.transform = 'translateY(0)';
                 e.currentTarget.style.boxShadow = '0 4px 12px rgba(245,158,11,0.3)';
               }
@@ -830,11 +842,11 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
         ) : (
           <button
             onClick={handleSubmit}
-            disabled={loading || files.length === 0 || !prompt.trim() || loadingBalance}
+            disabled={loading || files.length === 0 || !prompt.trim() || loadingBalance || isProcessing}
             style={{
               width: '100%',
               padding: '18px',
-              background: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+              background: (loading || files.length === 0 || !prompt.trim() || loadingBalance || isProcessing)
                 ? '#d1d5db'
                 : 'linear-gradient(135deg, #A78BFA 0%, #8b5cf6 100%)',
               color: 'white',
@@ -842,9 +854,9 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               borderRadius: '12px',
               fontSize: '18px',
               fontWeight: 'bold',
-              cursor: (loading || files.length === 0 || !prompt.trim() || loadingBalance) ? 'not-allowed' : 'pointer',
+              cursor: (loading || files.length === 0 || !prompt.trim() || loadingBalance || isProcessing) ? 'not-allowed' : 'pointer',
               transition: 'all 0.3s',
-              boxShadow: (loading || files.length === 0 || !prompt.trim() || loadingBalance)
+              boxShadow: (loading || files.length === 0 || !prompt.trim() || loadingBalance || isProcessing)
                 ? 'none'
                 : '0 4px 12px rgba(167,139,250,0.3)',
               display: 'flex',
@@ -853,13 +865,13 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               gap: '10px'
             }}
             onMouseEnter={(e) => {
-              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance && !isProcessing) {
                 e.currentTarget.style.transform = 'translateY(-2px)';
                 e.currentTarget.style.boxShadow = '0 6px 16px rgba(167,139,250,0.4)';
               }
             }}
             onMouseLeave={(e) => {
-              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance) {
+              if (!loading && files.length > 0 && prompt.trim() && !loadingBalance && !isProcessing) {
                 e.currentTarget.style.transform = 'translateY(0)';
                 e.currentTarget.style.boxShadow = '0 4px 12px rgba(167,139,250,0.3)';
               }
@@ -876,7 +888,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               </>
             )}
           </button>
-        )} 
+        )}
       </div>
 
       <style>{`
