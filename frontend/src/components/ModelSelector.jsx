@@ -26,6 +26,14 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
       badge: `${balance} ₽`
     },
     {
+      id: 'history',
+      name: 'История Генераций',
+      description: 'Посмотрите все ваши прошлые генерации',
+      icon: '📜',
+      color: '#8b5cf6',
+      badge: 'NEW'
+    },
+    {
       id: 'howItWorks',
       name: 'Как Это Работает',
       description: '🎯 Выберите режим\n📤 Загрузите фото\n🤖 AI обработка\n✅ Получите результат',

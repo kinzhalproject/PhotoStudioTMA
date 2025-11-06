@@ -262,6 +262,74 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       return;
     }
 
+    // 🔥 НОВОЕ: Умная проверка интернета и предупреждение только при слабом соединении
+    const shouldShowWarning = await checkNetworkSpeed();
+    
+    if (shouldShowWarning && tg && tg.showPopup) {
+      tg.showPopup({
+        title: '⚠️ Важная информация',
+        message: 'Обнаружено слабое интернет-соединение или VPN.\n\nГенерация может занять больше времени. Все результаты сохраняются в "Истории" и будут отправлены в бот Telegram, даже если связь прервется.',
+        buttons: [
+          { id: 'continue', type: 'default', text: 'Понятно, продолжить' },
+          { id: 'cancel', type: 'cancel', text: 'Отмена' }
+        ]
+      }, (buttonId) => {
+        if (buttonId === 'continue') {
+          proceedWithGeneration();
+        }
+      });
+      return;
+    }
+
+    proceedWithGeneration();
+  };
+
+  // 🔥 Проверка скорости интернета (возвращает true если нужно показать предупреждение)
+  const checkNetworkSpeed = async () => {
+    try {
+      // Проверяем connection API если доступен
+      if (navigator.connection) {
+        const connection = navigator.connection;
+        const effectiveType = connection.effectiveType; // '4g', '3g', '2g', 'slow-2g'
+        const downlink = connection.downlink; // Мбит/с
+        
+        console.log('📡 Тип соединения:', effectiveType, 'Скорость:', downlink, 'Мбит/с');
+        
+        // Показываем предупреждение если 2g/3g или скорость < 1 Мбит/с
+        if (effectiveType === '2g' || effectiveType === 'slow-2g' || effectiveType === '3g' || downlink < 1) {
+          return true;
+        }
+      }
+      
+      // Дополнительная проверка - ping к серверу
+      const startTime = Date.now();
+      try {
+        await fetch(`${process.env.REACT_APP_API_URL}/api/pricing`, { 
+          method: 'HEAD',
+          cache: 'no-cache'
+        });
+        const pingTime = Date.now() - startTime;
+        
+        console.log('⏱️ Ping до сервера:', pingTime, 'мс');
+        
+        // Если ping > 2000ms - показываем предупреждение
+        if (pingTime > 2000) {
+          return true;
+        }
+      } catch (err) {
+        console.warn('⚠️ Не удалось проверить ping:', err);
+        // Если не можем проверить - лучше показать предупреждение
+        return true;
+      }
+      
+      return false;
+    } catch (err) {
+      console.error('❌ Ошибка проверки сети:', err);
+      return false; // Не показываем предупреждение если проверка не работает
+    }
+  };
+
+  const proceedWithGeneration = async () => {
     // 2️⃣ БЛОКИРОВКА ИНТЕРФЕЙСА
     setPayment(prev => ({ ...prev, isProcessing: true }));
     setUi(prev => ({ ...prev, loading: true, error: null, result: null }));
@@ -346,7 +414,29 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         userMessage = 'Таймаут. Проверьте интернет соединение';
       }
 
-      tg?.showAlert('❌ ' + userMessage);
+      // 🔥 НОВОЕ: При ошибке генерации предлагаем проверить историю
+      const isNetworkError = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || 
+                            err.message.includes('timeout') || err.message.includes('network') ||
+                            err.message.includes('Network Error');
+      
+      if (tg && tg.showPopup) {
+        tg.showPopup({
+          title: isNetworkError ? '⚠️ Проблема с сетью' : '❌ Ошибка генерации',
+          message: isNetworkError 
+            ? `${userMessage}\n\nВозможно, результат уже готов! Проверьте раздел "История генераций" или бот Telegram.`
+            : `${userMessage}\n\nПроверьте "Историю генераций" - возможно там есть ваш результат.`,
+          buttons: [
+            { id: 'history', type: 'default', text: '📜 Открыть историю' },
+            { id: 'close', type: 'cancel', text: 'Закрыть' }
+          ]
+        }, (buttonId) => {
+          if (buttonId === 'history') {
+            window.dispatchEvent(new CustomEvent('navigate-to-history'));
+          }
+        });
+      } else {
+        alert('❌ ' + userMessage + '\n\nПроверьте раздел "История"');
+      }
 
     } finally {
       // 9️⃣ РАЗБЛОКИРОВКА ИНТЕРФЕЙСА (выполнится в ЛЮБОМ случае)

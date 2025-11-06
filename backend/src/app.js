@@ -11,6 +11,7 @@ const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
 const pricingRoutes = require('./routes/pricing.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
+const historyRoutes = require('./routes/history.routes');
 
 const app = express();
 
@@ -21,15 +22,22 @@ app.use(helmet({
 }));
 
 // ✅ БЕЗОПАСНОСТЬ: Rate Limiting - защита от DDoS и брутфорса
+// 🔥 ОБНОВЛЕНО: Более мягкие лимиты для нормальной работы
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 минут
-  max: 100, // максимум 100 запросов с одного IP за 15 минут
+  max: 200, // максимум 200 запросов с одного IP за 15 минут (было 100)
   message: 'Слишком много запросов с этого IP, попробуйте позже',
   standardHeaders: true,
   legacyHeaders: false,
+  // Пропускаем для некоторых заголовков (Telegram внутренние запросы)
+  skip: (req) => {
+    // Пропускаем если есть Telegram initData
+    return req.headers['x-telegram-init-data'] && 
+           req.headers['x-telegram-init-data'].length > 0;
+  }
 });
 
-// Применяем rate limiting ко всем запросам кроме webhook
+// Применяем rate limiting ко всем запросам кроме webhook и авторизованных Telegram пользователей
 app.use('/api', (req, res, next) => {
   // Пропускаем webhook от YooKassa
   if (req.path === '/payment/webhook') {
@@ -39,18 +47,40 @@ app.use('/api', (req, res, next) => {
 });
 
 // CORS
+// 🔥 ОБНОВЛЕНО: Более гибкие настройки CORS для Telegram Mini App
 const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
       'http://localhost:3000',
       'https://живоефото.shop',
       'https://xn--b1agbi5aba5aq.shop',
-      'https://web.telegram.org'
+      'https://web.telegram.org',
+      'https://oauth.telegram.org' // Для авторизации Telegram
     ];
     
-    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:')) {
+    // Разрешаем запросы БЕЗ origin (Telegram WebView может не отправлять origin)
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+    
+    // Разрешаем localhost для разработки
+    if (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+      callback(null, true);
+      return;
+    }
+    
+    // Разрешаем Telegram домены (могут быть разные поддомены)
+    if (origin.includes('telegram.org')) {
+      callback(null, true);
+      return;
+    }
+    
+    // Проверяем белый список
+    if (allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
+      console.warn('⚠️ CORS заблокирован для origin:', origin);
       callback(null, false);
     }
   },
@@ -60,9 +90,9 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// ✅ БЕЗОПАСНОСТЬ: Уменьшаем лимит JSON с 50MB до 10MB
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// ✅ БЕЗОПАСНОСТЬ + ФУНКЦИОНАЛЬНОСТЬ: Лимит 70MB для загрузки больших изображений
+app.use(express.json({ limit: '70mb' }));
+app.use(express.urlencoded({ extended: true, limit: '70mb' }));
 
 // Webhook (без авторизации)
 app.use('/api/payment', webhookRoutes);
@@ -299,6 +329,7 @@ app.use('/api/user', userRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/pricing', pricingRoutes);
 app.use('/api/payment', paymentRoutes);
+app.use('/api/history', historyRoutes);
 
 // Error handling
 app.use((err, req, res, next) => {

@@ -1,6 +1,7 @@
 ﻿const genApiService = require('../services/genapi.service');
 const pricingService = require('../services/pricing.service');
 const Transaction = require('../models/Transaction');
+const GenerationHistory = require('../models/GenerationHistory');
 const fs = require('fs');
 
 // Helper function to delete files
@@ -22,6 +23,9 @@ const deleteFiles = (filePaths) => {
 class AIController {
   async klingElements(req, res) {
     let imagePaths = [];
+    let historyEntry = null;
+    const startTime = Date.now();
+    
     try {
       if (!req.files || req.files.length === 0) {
         return res.status(400).json({ success: false, error: 'At least 1 image required' });
@@ -53,6 +57,23 @@ class AIController {
         });
       }
 
+      // 🔥 СОЗДАЁМ ЗАПИСЬ В ИСТОРИИ ДО ОТПРАВКИ ЗАПРОСА
+      historyEntry = await GenerationHistory.create({
+        userId: user._id,
+        telegramId: user.telegramId,
+        service: 'kling-elements',
+        prompt,
+        options: {
+          duration: durationNum,
+          aspectRatio: req.body.aspectRatio || '16:9',
+          negativePrompt: req.body.negativePrompt || 'blur',
+          translateInput: req.body.translateInput !== 'false',
+          numImages: imagePaths.length
+        },
+        status: 'processing',
+        cost: pricing.totalCost
+      });
+
       const result = await genApiService.klingElements(imagePaths, prompt, {
         duration: durationNum,
         aspectRatio: req.body.aspectRatio || '16:9',
@@ -72,11 +93,41 @@ class AIController {
       });
 
       await user.incrementStats('kling-elements');
+      
+      // 🔥 ОБНОВЛЯЕМ ИСТОРИЮ С РЕЗУЛЬТАТОМ
+      const processingTime = Math.round((Date.now() - startTime) / 1000);
+      await historyEntry.markAsCompleted({
+        url: result.videoUrl,
+        thumbnail: result.thumbnailUrl,
+        requestId: result.requestId,
+        metadata: { duration: durationNum, aspectRatio: req.body.aspectRatio || '16:9' }
+      });
+      historyEntry.processingTime = processingTime;
+      await historyEntry.save();
+
       deleteFiles(imagePaths);
 
-      res.json({ ...result, pricing, balance: user.balance });
+      res.json({ 
+        ...result, 
+        pricing, 
+        balance: user.balance,
+        historyId: historyEntry._id 
+      });
     } catch (error) {
       console.error('❌ Kling Elements Error:', error);
+      
+      // 🔥 СОХРАНЯЕМ ОШИБКУ В ИСТОРИИ
+      if (historyEntry) {
+        const isNetworkError = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || 
+                               error.message.includes('timeout') || error.message.includes('network');
+        
+        if (isNetworkError) {
+          await historyEntry.markAsNetworkError(error);
+        } else {
+          await historyEntry.markAsFailed(error);
+        }
+      }
+      
       if (imagePaths.length > 0) deleteFiles(imagePaths);
       res.status(error.status || 500).json({ success: false, error: error.message });
     }
@@ -84,6 +135,9 @@ class AIController {
 
   async fluxKontext(req, res) {
     let imagePaths = [];
+    let historyEntry = null;
+    const startTime = Date.now();
+    
     try {
       if (!req.files || req.files.length === 0) {
         return res.status(400).json({ success: false, error: 'At least 1 image required' });
@@ -111,6 +165,26 @@ class AIController {
         });
       }
 
+      // 🔥 СОЗДАЁМ ЗАПИСЬ В ИСТОРИИ ДО ОТПРАВКИ ЗАПРОСА
+      historyEntry = await GenerationHistory.create({
+        userId: user._id,
+        telegramId: user.telegramId,
+        service: 'flux-kontext',
+        prompt,
+        options: {
+          translateInput: req.body.translateInput !== 'false',
+          model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
+          guidanceScale: parseFloat(req.body.guidanceScale) || 3.5,
+          numImages: numOutputImages,
+          outputFormat: req.body.outputFormat || 'jpeg',
+          safetyTolerance: parseInt(req.body.safetyTolerance) || 6,
+          aspectRatio: req.body.aspectRatio,
+          isSync: req.body.isSync === 'true'
+        },
+        status: 'processing',
+        cost: pricing.totalCost
+      });
+
       const result = await genApiService.fluxKontext(imagePaths, prompt, {
         translateInput: req.body.translateInput !== 'false',
         model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
@@ -135,11 +209,43 @@ class AIController {
       });
 
       await user.incrementStats('flux-kontext');
+      
+      // 🔥 ОБНОВЛЯЕМ ИСТОРИЮ С РЕЗУЛЬТАТОМ
+      const processingTime = Math.round((Date.now() - startTime) / 1000);
+      await historyEntry.markAsCompleted({
+        url: result.imageUrl || (Array.isArray(result.images) ? result.images[0] : null),
+        requestId: result.requestId,
+        metadata: { 
+          numImages: numOutputImages,
+          model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro'
+        }
+      });
+      historyEntry.processingTime = processingTime;
+      await historyEntry.save();
+
       deleteFiles(imagePaths);
 
-      res.json({ ...result, pricing, balance: user.balance });
+      res.json({ 
+        ...result, 
+        pricing, 
+        balance: user.balance,
+        historyId: historyEntry._id 
+      });
     } catch (error) {
       console.error('❌ Flux Kontext Error:', error);
+      
+      // 🔥 СОХРАНЯЕМ ОШИБКУ В ИСТОРИИ
+      if (historyEntry) {
+        const isNetworkError = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || 
+                               error.message.includes('timeout') || error.message.includes('network');
+        
+        if (isNetworkError) {
+          await historyEntry.markAsNetworkError(error);
+        } else {
+          await historyEntry.markAsFailed(error);
+        }
+      }
+      
       if (imagePaths.length > 0) deleteFiles(imagePaths);
       res.status(error.status || 500).json({ success: false, error: error.message });
     }

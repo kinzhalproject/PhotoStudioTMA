@@ -231,4 +231,139 @@ async function sendPaymentReceipt(telegramId, payment, transaction) {
 // Экспортируем бота и функцию отправки чека
 bot.sendPaymentReceipt = sendPaymentReceipt;
 
+/**
+ * 🔥 НОВАЯ ФУНКЦИЯ: Отправка результатов генерации в Telegram
+ * Используется как fallback при network errors
+ */
+async function sendGenerationResult(generationHistory) {
+  try {
+    const { telegramId, service, prompt, result, _id } = generationHistory;
+    
+    if (!result?.url) {
+      console.warn(`⚠️ Результат для генерации ${_id} не содержит URL`);
+      return;
+    }
+
+    const serviceNames = {
+      'kling-elements': '🎬 Оживить фото',
+      'flux-kontext': '🎨 Восстановление фото',
+      'real-esrgan': '⚡ Улучшение качества'
+    };
+
+    const serviceName = serviceNames[service] || service;
+
+    const message = 
+      `✅ <b>${serviceName}</b>\n\n` +
+      `🎯 <b>Ваш результат готов!</b>\n\n` +
+      `📝 Промпт: <i>${prompt || 'Без описания'}</i>\n\n` +
+      `🆔 ID: <code>${_id}</code>`;
+
+    // Определяем тип контента (видео или изображение)
+    const isVideo = service === 'kling-elements' || result.url.includes('.mp4');
+
+    if (isVideo) {
+      // Отправляем видео
+      await bot.sendVideo(telegramId, result.url, {
+        caption: message,
+        parse_mode: 'HTML',
+        supports_streaming: true,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: '🚀 Открыть приложение',
+                web_app: { url: miniAppUrl }
+              }
+            ],
+            [
+              {
+                text: '📜 Посмотреть историю',
+                callback_data: `history_${_id}`
+              }
+            ]
+          ]
+        }
+      });
+      console.log(`✅ Видео отправлено пользователю ${telegramId} (генерация ${_id})`);
+    } else {
+      // Отправляем изображение
+      await bot.sendPhoto(telegramId, result.url, {
+        caption: message,
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: '🚀 Открыть приложение',
+                web_app: { url: miniAppUrl }
+              }
+            ],
+            [
+              {
+                text: '📜 Посмотреть историю',
+                callback_data: `history_${_id}`
+              }
+            ]
+          ]
+        }
+      });
+      console.log(`✅ Изображение отправлено пользователю ${telegramId} (генерация ${_id})`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error('❌ Ошибка отправки результата в Telegram:', error.message);
+    return false;
+  }
+}
+
+/**
+ * 🔥 CRON задача: Проверка неотправленных результатов
+ * Запускается периодически для отправки результатов при network errors
+ */
+async function checkAndSendUnsentResults() {
+  try {
+    const GenerationHistory = require('./models/GenerationHistory');
+    
+    // Получаем неотправленные результаты
+    const unsentResults = await GenerationHistory.getUnsentResults();
+    
+    if (unsentResults.length === 0) {
+      return;
+    }
+
+    console.log(`\n📤 Найдено неотправленных результатов: ${unsentResults.length}`);
+
+    for (const history of unsentResults) {
+      try {
+        const success = await sendGenerationResult(history);
+        
+        if (success) {
+          // Помечаем как отправленное
+          await GenerationHistory.findByIdAndUpdate(history._id, {
+            sentToTelegram: true,
+            sentToTelegramAt: new Date()
+          });
+          console.log(`✅ Результат ${history._id} помечен как отправленный`);
+        }
+        
+        // Небольшая задержка между отправками
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } catch (error) {
+        console.error(`❌ Ошибка обработки результата ${history._id}:`, error.message);
+      }
+    }
+  } catch (error) {
+    console.error('❌ Ошибка проверки неотправленных результатов:', error.message);
+  }
+}
+
+// Экспортируем функции
+bot.sendGenerationResult = sendGenerationResult;
+bot.checkAndSendUnsentResults = checkAndSendUnsentResults;
+
+// Запускаем проверку каждые 2 минуты
+setInterval(checkAndSendUnsentResults, 2 * 60 * 1000);
+console.log('⏰ Запущена периодическая проверка неотправленных результатов (каждые 2 мин)');
+
 module.exports = bot;
