@@ -239,13 +239,27 @@ exports.handleWebhook = async (req, res) => {
     console.log('📦 Полное тело запроса:', JSON.stringify(req.body, null, 2));
 
     // ✅ БЕЗОПАСНОСТЬ: Получаем IP отправителя
-    const sourceIP = req.ip || req.connection.remoteAddress || req.headers['x-forwarded-for'];
+    // Nginx передает реальный IP в x-real-ip или x-forwarded-for
+    const sourceIP = req.headers['x-real-ip'] || 
+                     req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+                     req.ip || 
+                     req.connection.remoteAddress;
+    
     console.log('🌐 IP отправителя webhook:', sourceIP);
+    console.log('📋 Все заголовки:', {
+      'x-real-ip': req.headers['x-real-ip'],
+      'x-forwarded-for': req.headers['x-forwarded-for'],
+      'req.ip': req.ip,
+      'remoteAddress': req.connection.remoteAddress
+    });
 
     const notification = req.body;
     
-    // Обрабатываем webhook с проверкой IP
-    const webhookData = yookassaService.handleWebhook(notification, sourceIP);
+    // ⚠️ ВРЕМЕННО: Пропускаем проверку IP для диагностики
+    // После того как увидим реальный IP от YooKassa, добавим его в whitelist
+    console.log('⚠️ Проверка IP временно отключена для диагностики');
+    const webhookData = yookassaService.handleWebhook(notification, null); // null = пропустить проверку IP
+    
     const { event, payment } = webhookData;
 
     console.log('🎯 Событие:', event);

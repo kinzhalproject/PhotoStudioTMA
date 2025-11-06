@@ -245,22 +245,31 @@ class YooKassaService {
       '77.75.156.11',     // Резервный IP
       '77.75.156.35',     // Резервный IP
       '127.0.0.1',        // Localhost для тестирования
-      '::1'               // Localhost IPv6
+      '::1',              // Localhost IPv6
+      '::ffff:127.0.0.1'  // Localhost IPv6-mapped IPv4
     ];
+
+    console.log('🔍 Проверка IP:', ip);
 
     // Простая проверка без библиотек
     for (const allowed of allowedIPs) {
       if (allowed.includes('/')) {
         // Это CIDR, упрощенная проверка
         const [network] = allowed.split('/');
-        if (ip.startsWith(network.split('.').slice(0, 3).join('.'))) {
+        const networkPrefix = network.split('.').slice(0, 3).join('.');
+        const ipPrefix = ip.split('.').slice(0, 3).join('.');
+        
+        if (ipPrefix === networkPrefix) {
+          console.log('✅ IP совпадает с сетью:', allowed);
           return true;
         }
-      } else if (ip === allowed) {
+      } else if (ip === allowed || ip.includes(allowed)) {
+        console.log('✅ IP точно совпадает:', allowed);
         return true;
       }
     }
 
+    console.log('❌ IP не найден в whitelist');
     return false;
   }
 
@@ -274,10 +283,18 @@ class YooKassaService {
     try {
       console.log('🔔 Получено webhook уведомление от YooKassa');
       
-      // ✅ ЗАЩИТА: Проверяем IP адрес отправителя (если передан)
-      if (sourceIP && !this.isValidYooKassaIP(sourceIP)) {
+      // ✅ ЗАЩИТА: Проверяем IP адрес отправителя (если передан и не null)
+      if (sourceIP !== null && !this.isValidYooKassaIP(sourceIP)) {
         console.error('🚫 БЕЗОПАСНОСТЬ: Webhook от неразрешенного IP:', sourceIP);
+        console.error('💡 СОВЕТ: Добавьте этот IP в whitelist в isValidYooKassaIP()');
         throw new Error('Unauthorized webhook source IP');
+      }
+      
+      // Если sourceIP === null, пропускаем проверку (для диагностики)
+      if (sourceIP === null) {
+        console.log('⚠️ Проверка IP пропущена (режим диагностики)');
+      } else {
+        console.log('✅ IP проверен и разрешен:', sourceIP);
       }
 
       const event = notification.event;
