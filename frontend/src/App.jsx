@@ -4,7 +4,6 @@ import KlingElements from './components/KlingElements';
 import RealESRGAN from './components/RealESRGAN';
 import FluxKontext from './components/FluxKontext';
 import HowItWorks from './components/HowItWorks';
-import History from './components/History';
 import apiService from './services/api.service';
 
 import Balance from './components/Balance';
@@ -49,16 +48,10 @@ function App() {
       setSelectedModel('balance');
     };
 
-    const handleNavigateToHistory = () => {
-      setSelectedModel('history');
-    };
-
     window.addEventListener('navigate-to-balance', handleNavigateToBalance);
-    window.addEventListener('navigate-to-history', handleNavigateToHistory);
 
     return () => {
       window.removeEventListener('navigate-to-balance', handleNavigateToBalance);
-      window.removeEventListener('navigate-to-history', handleNavigateToHistory);
     };
   }, []);
 
@@ -172,8 +165,6 @@ function App() {
         return <AboutService onBack={handleBack} />;
       case 'support':
         return <Support onBack={handleBack} />;
-      case 'history':
-        return <History onBack={handleBack} tg={tg} />;
       default:
         return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} onBalanceClick={handleBalanceClick} />;
     }

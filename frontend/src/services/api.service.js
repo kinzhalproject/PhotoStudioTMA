@@ -315,28 +315,6 @@ class ApiService {
       return response.data;
     });
   }
-
-  // ==================== ИСТОРИЯ ГЕНЕРАЦИЙ ====================
-
-  // Получить историю генераций пользователя
-  async getHistory(limit = 20, skip = 0) {
-    return this.get(`/history?limit=${limit}&skip=${skip}`);
-  }
-
-  // Получить статистику пользователя
-  async getHistoryStats() {
-    return this.get('/history/stats');
-  }
-
-  // Получить детали одной генерации
-  async getHistoryItem(id) {
-    return this.get(`/history/${id}`);
-  }
-
-  // Удалить неудачную генерацию
-  async deleteHistoryItem(id) {
-    return this.delete(`/history/${id}`);
-  }
 }
 
 const apiService = new ApiService();

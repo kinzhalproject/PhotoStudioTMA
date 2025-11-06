@@ -423,19 +423,14 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         tg.showPopup({
           title: isNetworkError ? '⚠️ Проблема с сетью' : '❌ Ошибка генерации',
           message: isNetworkError 
-            ? `${userMessage}\n\nВозможно, результат уже готов! Проверьте раздел "История генераций" или бот Telegram.`
-            : `${userMessage}\n\nПроверьте "Историю генераций" - возможно там есть ваш результат.`,
+            ? `${userMessage}\n\nРезультат будет отправлен в Telegram-бот, когда генерация завершится!`
+            : userMessage,
           buttons: [
-            { id: 'history', type: 'default', text: '📜 Открыть историю' },
             { id: 'close', type: 'cancel', text: 'Закрыть' }
           ]
-        }, (buttonId) => {
-          if (buttonId === 'history') {
-            window.dispatchEvent(new CustomEvent('navigate-to-history'));
-          }
         });
       } else {
-        alert('❌ ' + userMessage + '\n\nПроверьте раздел "История"');
+        alert('❌ ' + userMessage);
       }
 
     } finally {

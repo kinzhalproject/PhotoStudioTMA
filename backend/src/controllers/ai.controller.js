@@ -1,7 +1,7 @@
 ﻿const genApiService = require('../services/genapi.service');
 const pricingService = require('../services/pricing.service');
 const Transaction = require('../models/Transaction');
-const GenerationHistory = require('../models/GenerationHistory');
+const bot = require('../telegram-bot');
 const fs = require('fs');
 
 // Helper function to delete files
@@ -23,8 +23,6 @@ const deleteFiles = (filePaths) => {
 class AIController {
   async klingElements(req, res) {
     let imagePaths = [];
-    let historyEntry = null;
-    const startTime = Date.now();
     
     try {
       if (!req.files || req.files.length === 0) {
@@ -57,23 +55,6 @@ class AIController {
         });
       }
 
-      // 🔥 СОЗДАЁМ ЗАПИСЬ В ИСТОРИИ ДО ОТПРАВКИ ЗАПРОСА
-      historyEntry = await GenerationHistory.create({
-        userId: user._id,
-        telegramId: user.telegramId,
-        service: 'kling-elements',
-        prompt,
-        options: {
-          duration: durationNum,
-          aspectRatio: req.body.aspectRatio || '16:9',
-          negativePrompt: req.body.negativePrompt || 'blur',
-          translateInput: req.body.translateInput !== 'false',
-          numImages: imagePaths.length
-        },
-        status: 'processing',
-        cost: pricing.totalCost
-      });
-
       const result = await genApiService.klingElements(imagePaths, prompt, {
         duration: durationNum,
         aspectRatio: req.body.aspectRatio || '16:9',
@@ -94,37 +75,48 @@ class AIController {
 
       await user.incrementStats('kling-elements');
       
-      // 🔥 ОБНОВЛЯЕМ ИСТОРИЮ С РЕЗУЛЬТАТОМ
-      const processingTime = Math.round((Date.now() - startTime) / 1000);
-      await historyEntry.markAsCompleted({
-        url: result.videoUrl,
-        thumbnail: result.thumbnailUrl,
-        requestId: result.requestId,
-        metadata: { duration: durationNum, aspectRatio: req.body.aspectRatio || '16:9' }
-      });
-      historyEntry.processingTime = processingTime;
-      await historyEntry.save();
+      // 🔥 ОТПРАВКА РЕЗУЛЬТАТА В TELEGRAM
+      const resultUrl = result.output || result.fullResponse?.[0]?.url;
+      if (resultUrl && user.telegramId) {
+        try {
+          await bot.sendMessage(
+            user.telegramId,
+            `✅ Ваше видео готово!\n\n🎬 ${prompt}\n\n📥 Скачать: ${resultUrl}`,
+            {
+              parse_mode: 'HTML',
+              reply_markup: {
+                inline_keyboard: [[
+                  { text: '📥 Открыть видео', url: resultUrl }
+                ]]
+              }
+            }
+          );
+          console.log(`✅ Результат отправлен в Telegram: ${user.telegramId}`);
+        } catch (botError) {
+          console.error('❌ Ошибка отправки в Telegram:', botError.message);
+        }
+      }
 
       deleteFiles(imagePaths);
 
       res.json({ 
         ...result, 
         pricing, 
-        balance: user.balance,
-        historyId: historyEntry._id 
+        balance: user.balance
       });
     } catch (error) {
       console.error('❌ Kling Elements Error:', error);
       
-      // 🔥 СОХРАНЯЕМ ОШИБКУ В ИСТОРИИ
-      if (historyEntry) {
-        const isNetworkError = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || 
-                               error.message.includes('timeout') || error.message.includes('network');
-        
-        if (isNetworkError) {
-          await historyEntry.markAsNetworkError(error);
-        } else {
-          await historyEntry.markAsFailed(error);
+      // 🔥 ОТПРАВКА ОШИБКИ В TELEGRAM
+      if (req.user?.telegramId) {
+        try {
+          await bot.sendMessage(
+            req.user.telegramId,
+            `❌ Ошибка генерации видео\n\n${error.message || 'Не удалось выполнить запрос'}`,
+            { parse_mode: 'HTML' }
+          );
+        } catch (botError) {
+          console.error('❌ Ошибка отправки ошибки в Telegram:', botError.message);
         }
       }
       
@@ -135,8 +127,6 @@ class AIController {
 
   async fluxKontext(req, res) {
     let imagePaths = [];
-    let historyEntry = null;
-    const startTime = Date.now();
     
     try {
       if (!req.files || req.files.length === 0) {
@@ -165,26 +155,6 @@ class AIController {
         });
       }
 
-      // 🔥 СОЗДАЁМ ЗАПИСЬ В ИСТОРИИ ДО ОТПРАВКИ ЗАПРОСА
-      historyEntry = await GenerationHistory.create({
-        userId: user._id,
-        telegramId: user.telegramId,
-        service: 'flux-kontext',
-        prompt,
-        options: {
-          translateInput: req.body.translateInput !== 'false',
-          model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
-          guidanceScale: parseFloat(req.body.guidanceScale) || 3.5,
-          numImages: numOutputImages,
-          outputFormat: req.body.outputFormat || 'jpeg',
-          safetyTolerance: parseInt(req.body.safetyTolerance) || 6,
-          aspectRatio: req.body.aspectRatio,
-          isSync: req.body.isSync === 'true'
-        },
-        status: 'processing',
-        cost: pricing.totalCost
-      });
-
       const result = await genApiService.fluxKontext(imagePaths, prompt, {
         translateInput: req.body.translateInput !== 'false',
         model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
@@ -210,39 +180,48 @@ class AIController {
 
       await user.incrementStats('flux-kontext');
       
-      // 🔥 ОБНОВЛЯЕМ ИСТОРИЮ С РЕЗУЛЬТАТОМ
-      const processingTime = Math.round((Date.now() - startTime) / 1000);
-      await historyEntry.markAsCompleted({
-        url: result.imageUrl || (Array.isArray(result.images) ? result.images[0] : null),
-        requestId: result.requestId,
-        metadata: { 
-          numImages: numOutputImages,
-          model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro'
+      // 🔥 ОТПРАВКА РЕЗУЛЬТАТА В TELEGRAM
+      const resultUrl = result.output || result.fullResponse?.[0]?.url;
+      if (resultUrl && user.telegramId) {
+        try {
+          await bot.sendMessage(
+            user.telegramId,
+            `✅ Ваше изображение готово!\n\n🎨 ${prompt}\n\n📥 Скачать: ${resultUrl}`,
+            {
+              parse_mode: 'HTML',
+              reply_markup: {
+                inline_keyboard: [[
+                  { text: '📥 Открыть изображение', url: resultUrl }
+                ]]
+              }
+            }
+          );
+          console.log(`✅ Результат отправлен в Telegram: ${user.telegramId}`);
+        } catch (botError) {
+          console.error('❌ Ошибка отправки в Telegram:', botError.message);
         }
-      });
-      historyEntry.processingTime = processingTime;
-      await historyEntry.save();
+      }
 
       deleteFiles(imagePaths);
 
       res.json({ 
         ...result, 
         pricing, 
-        balance: user.balance,
-        historyId: historyEntry._id 
+        balance: user.balance
       });
     } catch (error) {
       console.error('❌ Flux Kontext Error:', error);
       
-      // 🔥 СОХРАНЯЕМ ОШИБКУ В ИСТОРИИ
-      if (historyEntry) {
-        const isNetworkError = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || 
-                               error.message.includes('timeout') || error.message.includes('network');
-        
-        if (isNetworkError) {
-          await historyEntry.markAsNetworkError(error);
-        } else {
-          await historyEntry.markAsFailed(error);
+      // 🔥 ОТПРАВКА ОШИБКИ В TELEGRAM
+      if (req.user?.telegramId) {
+        try {
+          await bot.sendMessage(
+            req.user.telegramId,
+            `❌ Ошибка генерации изображения\n\n${error.message || 'Не удалось выполнить запрос'}`,
+            { parse_mode: 'HTML' }
+          );
+        } catch (botError) {
+          console.error('❌ Ошибка отправки ошибки в Telegram:', botError.message);
         }
       }
       

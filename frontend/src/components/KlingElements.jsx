@@ -351,19 +351,14 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
         tg.showPopup({
           title: isNetworkError ? '⚠️ Проблема с сетью' : '❌ Ошибка генерации',
           message: isNetworkError 
-            ? `${errorMsg}\n\nВозможно, результат уже готов! Проверьте раздел "История генераций" или бот Telegram.`
-            : `${errorMsg}\n\nПроверьте "Историю генераций" - возможно там есть ваш результат.`,
+            ? `${errorMsg}\n\nРезультат будет отправлен в Telegram-бот, когда генерация завершится!`
+            : errorMsg,
           buttons: [
-            { id: 'history', type: 'default', text: '📜 Открыть историю' },
             { id: 'close', type: 'cancel', text: 'Закрыть' }
           ]
-        }, (buttonId) => {
-          if (buttonId === 'history') {
-            window.dispatchEvent(new CustomEvent('navigate-to-history'));
-          }
         });
       } else {
-        alert('❌ ' + errorMsg + '\n\nПроверьте раздел "История"');
+        alert('❌ ' + errorMsg);
       }
     } finally {
       setLoading(false);

@@ -11,7 +11,6 @@ const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
 const pricingRoutes = require('./routes/pricing.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
-const historyRoutes = require('./routes/history.routes');
 
 const app = express();
 
@@ -329,7 +328,6 @@ app.use('/api/user', userRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/pricing', pricingRoutes);
 app.use('/api/payment', paymentRoutes);
-app.use('/api/history', historyRoutes);
 
 // Error handling
 app.use((err, req, res, next) => {
