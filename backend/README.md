@@ -66,7 +66,7 @@ npm install
 Скопируйте `.env.example` в `.env` и заполните:
 
 ```bash
-cp .env.example .env
+cp .env .env
 nano .env
 ```
 

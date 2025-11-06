@@ -446,7 +446,7 @@ lsof -ti:3000 | xargs kill -9
 **Решение:**
 ```bash
 cd backend
-cp .env.example .env
+cp .env .env
 # Отредактируйте .env и добавьте API ключи
 ```
 

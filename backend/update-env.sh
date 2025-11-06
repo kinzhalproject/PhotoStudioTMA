@@ -12,7 +12,7 @@ fi
 echo "✅ .env файл найден"
 
 # Показываем текущий GENAPI_KEY (первые 20 символов)
-CURRENT_KEY=$(grep "^GENAPI_KEY=" .env | cut -d'=' -f2 | cut -c1-20)
+CURRENT_KEY=$(grep "^GENAPI_KEY=" .env.example | cut -d'=' -f2 | cut -c1-20)
 echo "📝 Текущий ключ: ${CURRENT_KEY}..."
 
 echo ""

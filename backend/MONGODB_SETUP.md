@@ -56,7 +56,7 @@ npm install
 Скопируйте `.env.example` в `.env`:
 
 ```bash
-cp .env.example .env
+cp .env .env
 ```
 
 **Для локальной разработки (standalone режим):**

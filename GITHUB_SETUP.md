@@ -430,8 +430,8 @@ cd tg-miniapp
 npm install
 
 # 3. Настроить .env файлы
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+cp backend/.env backend/.env
+cp frontend/.env frontend/.env
 # Отредактировать и добавить свои API ключи
 
 # 4. Запустить
