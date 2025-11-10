@@ -152,7 +152,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [onBalanceUpdate, tg]);
 
   // === POLLING ===
   useInterval(() => {
@@ -492,14 +492,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         {/* HEADER */}
         <div style={{ background: 'white', borderBottom: '1px solid #e5e7eb', padding: '16px 20px', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
           <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <button
-                onClick={onBack}
-                style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '24px', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
-                onMouseEnter={e => e.target.style.color = '#1f2937'}
-                onMouseLeave={e => e.target.style.color = '#6b7280'}
-            >
-              Back
-            </button>
+            <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '24px', cursor: 'pointer', padding: '4px' }}>←</button>
             <div>
               <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wand2 style={{ width: '28px', height: '28px', color: '#A78BFA' }} />

@@ -18,7 +18,16 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
       icon: '🎨',
       color: '#A78BFA',
       badge: '65 ₽'
-    },{
+    },
+    {
+      id: 'personalOrder',
+      name: 'Заказать видео поздравление',
+      description: '🎬 Видео-подарки под ключ — вы только отправляете фото, мы делаем остальное',
+      icon: '🎂',
+      color: '#ff8b00',
+      badge: 'быстро и оригинально'
+    },
+    {
       id: 'balance',
       name: 'Пополнить Баланс',
       icon: '💳',
@@ -156,7 +165,8 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
               >
                 {card.id === 'kling' || card.id === 'flux' ? 'выбрать' : 
                  card.id === 'reviews' ? 'написать отзыв' : 
-                 card.id === 'balance' ? 'пополнить' : 
+                 card.id === 'balance' ? 'пополнить' :
+                 card.id === 'personalOrder' ? 'заказать':
                  card.id === 'support' ? 'связаться с нами' : 'подробнее'}
               </button>
             </div>
