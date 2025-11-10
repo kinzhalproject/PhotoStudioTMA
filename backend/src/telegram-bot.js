@@ -58,12 +58,23 @@ bot.getMe()
     console.log(`🆔 ID: ${botInfo.id}`);
     console.log('🔄 Polling is active');
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+
+    // Start periodic send of pending results (lazy require to avoid circular require)
+    try {
+      const { sendAllPendingResults } = require('./services/telegram.service');
+      const intervalMs = (process.env.PENDING_SEND_INTERVAL_MS && parseInt(process.env.PENDING_SEND_INTERVAL_MS)) || 2 * 60 * 1000;
+      setInterval(() => {
+        sendAllPendingResults().catch(err => {
+          console.error('CRON sendAllPendingResults error:', err);
+        });
+      }, intervalMs);
+    } catch (e) {
+      console.error('Failed to start pending-results CRON:', e.message || e);
+    }
   })
   .catch((error) => {
-    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.error('❌ Failed to connect to Telegram API');
     console.error('Error:', error.message);
-    console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
     throw error;
   });
 
@@ -81,7 +92,7 @@ bot.onText(/\/start/, (msg) => {
     `Превратите ваши фотографии в живые видео с помощью искусственного интеллекта!\n\n` +
     `<b>🎨 Что мы умеем:</b>\n` +
     `⚡ Результат готов за 2-5 минут!`;
-  
+
   bot.sendMessage(chatId, welcomeMessage, {
     parse_mode: 'HTML',
     reply_markup: {
@@ -101,6 +112,15 @@ bot.onText(/\/start/, (msg) => {
   .catch((error) => {
     console.error('❌ Error sending message:', error.message);
   });
+
+  // lazy call to send pending results for this user
+  try {
+    require('./services/telegram.service').sendPendingResults(userId).catch(err => {
+      console.error('sendPendingResults error:', err);
+    });
+  } catch (err) {
+    console.error('Error requiring telegram.service on /start:', err.message || err);
+  }
 });
 
 // Handle other messages

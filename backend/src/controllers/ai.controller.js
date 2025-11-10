@@ -3,6 +3,8 @@ const pricingService = require('../services/pricing.service');
 const Transaction = require('../models/Transaction');
 const bot = require('../telegram-bot');
 const fs = require('fs');
+const { startGeneration, checkStatus } = require('../services/generation.service');
+const Generation = require('../models/Generation');
 
 // Helper function to delete files
 const deleteFiles = (filePaths) => {
@@ -19,12 +21,14 @@ const deleteFiles = (filePaths) => {
     }
   });
 };
+// controllers/ai.controller.js
 
 class AIController {
   async klingElements(req, res) {
     let imagePaths = [];
     
     try {
+      // validation...
       if (!req.files || req.files.length === 0) {
         return res.status(400).json({ success: false, error: 'At least 1 image required' });
       }
@@ -41,10 +45,15 @@ class AIController {
         return res.status(400).json({ success: false, error: 'Maximum 4 images' });
       }
 
-      const durationNum = parseInt(req.body.duration) || 5;
       const pricing = pricingService.calculateKlingElements();
-
       const user = req.user;
+
+      // SERVER-SIDE PROTECTION: do not allow if user already has an active generation
+      const existingActive = await Generation.findOne({ userId: user._id, active: true });
+      if (existingActive) {
+        return res.status(409).json({ success: false, error: 'Active generation in progress' });
+      }
+
       if (!user.hasBalance(pricing.totalCost)) {
         deleteFiles(imagePaths);
         return res.status(402).json({
@@ -55,71 +64,46 @@ class AIController {
         });
       }
 
-      const result = await genApiService.klingElements(imagePaths, prompt, {
-        duration: durationNum,
-        aspectRatio: req.body.aspectRatio || '16:9',
-        negativePrompt: req.body.negativePrompt || 'blur',
-        translateInput: req.body.translateInput !== 'false'
-      });
-
-      const balanceBefore = user.balance;
-      await user.deductBalance(pricing.totalCost);
-      const balanceAfter = user.balance;
-
-      await Transaction.createUsage(user._id, user.telegramId, pricing.totalCost, balanceAfter, balanceBefore, {
-        service: 'kling-elements',
-        requestId: result.requestId,
-        cost: pricing.totalCost,
-        inputFiles: imagePaths.length
-      });
-
-      await user.incrementStats('kling-elements');
-      
-      // 🔥 ОТПРАВКА РЕЗУЛЬТАТА В TELEGRAM
-      const resultUrl = result.output || result.fullResponse?.[0]?.url;
-      if (resultUrl && user.telegramId) {
-        try {
-          await bot.sendMessage(
-            user.telegramId,
-            `✅ Ваше видео готово!\n\n🎬 ${prompt}\n\n📥 Скачать: ${resultUrl}`,
-            {
-              parse_mode: 'HTML',
-              reply_markup: {
-                inline_keyboard: [[
-                  { text: '📥 Открыть видео', url: resultUrl }
-                ]]
-              }
-            }
-          );
-          console.log(`✅ Результат отправлен в Telegram: ${user.telegramId}`);
-        } catch (botError) {
-          console.error('❌ Ошибка отправки в Telegram:', botError.message);
+      // Create generation record FIRST (active=true) to reserve slot / prevent race
+      let gen;
+      try {
+        gen = await startGeneration(user._id, prompt, 'kling-elements', req.files /* pass multer files */, {
+          duration: parseInt(req.body.duration) || 5,
+          aspectRatio: req.body.aspectRatio || '16:9',
+          negativePrompt: req.body.negativePrompt || 'blur',
+          translateInput: req.body.translateInput !== 'false'
+        });
+      } catch (createErr) {
+        // duplicate active index race — no money withdrawn yet
+        if (createErr && createErr.code === 11000) {
+          return res.status(409).json({ success: false, error: 'Active generation already exists' });
         }
+        throw createErr;
       }
 
-      deleteFiles(imagePaths);
+      // Now deduct funds and create transaction. If deduction fails, mark generation failed and clear active
+      try {
+        const balanceBefore = user.balance;
+        await user.deductBalance(pricing.totalCost);
+        const balanceAfter = user.balance;
 
-      res.json({ 
-        ...result, 
-        pricing, 
-        balance: user.balance
-      });
+        await Transaction.createUsage(user._id, user.telegramId, pricing.totalCost, balanceAfter, balanceBefore, {
+          service: 'kling-elements',
+          cost: pricing.totalCost,
+          inputFiles: imagePaths.length
+        });
+      } catch (deductErr) {
+        console.error('Deduction failed after gen creation:', deductErr);
+        // mark generation as failed and clear active
+        await Generation.updateOne({ _id: gen._id }, { status: 'failed', error: 'payment_failed', active: false });
+        return res.status(402).json({ success: false, error: 'Payment failed' });
+      }
+
+      // IMPORTANT: DO NOT delete files here — generation.service will remove them after processing
+      res.json({ success: true, requestId: gen.requestId, pricing, balance: user.balance });
+
     } catch (error) {
       console.error('❌ Kling Elements Error:', error);
-      
-      // 🔥 ОТПРАВКА ОШИБКИ В TELEGRAM
-      if (req.user?.telegramId) {
-        try {
-          await bot.sendMessage(
-            req.user.telegramId,
-            `❌ Ошибка генерации видео\n\n${error.message || 'Не удалось выполнить запрос'}`,
-            { parse_mode: 'HTML' }
-          );
-        } catch (botError) {
-          console.error('❌ Ошибка отправки ошибки в Telegram:', botError.message);
-        }
-      }
-      
       if (imagePaths.length > 0) deleteFiles(imagePaths);
       res.status(error.status || 500).json({ success: false, error: error.message });
     }
@@ -127,8 +111,8 @@ class AIController {
 
   async fluxKontext(req, res) {
     let imagePaths = [];
-    
     try {
+      // validation
       if (!req.files || req.files.length === 0) {
         return res.status(400).json({ success: false, error: 'At least 1 image required' });
       }
@@ -140,91 +124,64 @@ class AIController {
       }
 
       imagePaths = req.files.map(file => file.path);
-      const numOutputImages = parseInt(req.body.numImages) || 1;
-      
       const pricing = pricingService.calculateFluxKontext();
-
       const user = req.user;
+
+      // SERVER-SIDE PROTECTION: do not allow if user already has an active generation
+      const existingActive = await Generation.findOne({ userId: user._id, active: true });
+      if (existingActive) {
+        return res.status(409).json({ success: false, error: 'Active generation in progress' });
+      }
+
+      // Check balance before creating generation (avoid reserving for insufficient funds)
       if (!user.hasBalance(pricing.totalCost)) {
         deleteFiles(imagePaths);
-        return res.status(402).json({
-          success: false,
-          error: 'Insufficient balance',
-          required: pricing.totalCost,
-          current: user.balance
+        return res.status(402).json({ success: false, error: 'Insufficient balance', required: pricing.totalCost, current: user.balance });
+      }
+
+      // Create generation record FIRST (active=true) to reserve slot / prevent race
+      let gen;
+      try {
+        gen = await startGeneration(user._id, prompt, 'flux-kontext', req.files, {
+          translateInput: req.body.translateInput !== 'false',
+          model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
+          guidanceScale: parseFloat(req.body.guidanceScale) || 3.5,
+          numImages: parseInt(req.body.numImages) || 1,
+          outputFormat: req.body.outputFormat || 'jpeg',
+          safetyTolerance: parseInt(req.body.safetyTolerance) || 6,
+          aspectRatio: req.body.aspectRatio,
+          isSync: req.body.isSync === 'true'
         });
-      }
-
-      const result = await genApiService.fluxKontext(imagePaths, prompt, {
-        translateInput: req.body.translateInput !== 'false',
-        model: req.body.model || process.env.FLUX_MODEL_MODE || 'pro',
-        guidanceScale: parseFloat(req.body.guidanceScale) || 3.5,
-        numImages: numOutputImages,
-        outputFormat: req.body.outputFormat || 'jpeg',
-        safetyTolerance: parseInt(req.body.safetyTolerance) || 6,
-        aspectRatio: req.body.aspectRatio,
-        isSync: req.body.isSync === 'true'
-      });
-
-      const balanceBefore = user.balance;
-      await user.deductBalance(pricing.totalCost);
-      const balanceAfter = user.balance;
-
-      await Transaction.createUsage(user._id, user.telegramId, pricing.totalCost, balanceAfter, balanceBefore, {
-        service: 'flux-kontext',
-        requestId: result.requestId,
-        cost: pricing.totalCost,
-        inputFiles: imagePaths.length,
-        outputFiles: numOutputImages
-      });
-
-      await user.incrementStats('flux-kontext');
-      
-      // 🔥 ОТПРАВКА РЕЗУЛЬТАТА В TELEGRAM
-      const resultUrl = result.output || result.fullResponse?.[0]?.url;
-      if (resultUrl && user.telegramId) {
-        try {
-          await bot.sendMessage(
-            user.telegramId,
-            `✅ Ваше изображение готово!\n\n🎨 ${prompt}\n\n📥 Скачать: ${resultUrl}`,
-            {
-              parse_mode: 'HTML',
-              reply_markup: {
-                inline_keyboard: [[
-                  { text: '📥 Открыть изображение', url: resultUrl }
-                ]]
-              }
-            }
-          );
-          console.log(`✅ Результат отправлен в Telegram: ${user.telegramId}`);
-        } catch (botError) {
-          console.error('❌ Ошибка отправки в Telegram:', botError.message);
+      } catch (createErr) {
+        if (createErr && createErr.code === 11000) {
+          return res.status(409).json({ success: false, error: 'Active generation already exists' });
         }
+        throw createErr;
       }
 
-      deleteFiles(imagePaths);
+      // Now deduct funds and create transaction. If deduction fails, mark generation failed and clear active
+      try {
+        const balanceBefore = user.balance;
+        await user.deductBalance(pricing.totalCost);
+        const balanceAfter = user.balance;
 
-      res.json({ 
-        ...result, 
-        pricing, 
-        balance: user.balance
-      });
+        await Transaction.createUsage(user._id, user.telegramId, pricing.totalCost, balanceAfter, balanceBefore, {
+          service: 'flux-kontext',
+          cost: pricing.totalCost,
+          inputFiles: imagePaths.length,
+          outputFiles: parseInt(req.body.numImages) || 1
+        });
+      } catch (deductErr) {
+        console.error('Deduction failed after gen creation:', deductErr);
+        await Generation.updateOne({ _id: gen._id }, { status: 'failed', error: 'payment_failed', active: false });
+        return res.status(402).json({ success: false, error: 'Payment failed' });
+      }
+
+      // IMPORTANT: DO NOT delete files here — generation.service will remove them after processing
+      res.json({ success: true, requestId: gen.requestId, pricing, balance: user.balance });
+
     } catch (error) {
       console.error('❌ Flux Kontext Error:', error);
-      
-      // 🔥 ОТПРАВКА ОШИБКИ В TELEGRAM
-      if (req.user?.telegramId) {
-        try {
-          await bot.sendMessage(
-            req.user.telegramId,
-            `❌ Ошибка генерации изображения\n\n${error.message || 'Не удалось выполнить запрос'}`,
-            { parse_mode: 'HTML' }
-          );
-        } catch (botError) {
-          console.error('❌ Ошибка отправки ошибки в Telegram:', botError.message);
-        }
-      }
-      
       if (imagePaths.length > 0) deleteFiles(imagePaths);
       res.status(error.status || 500).json({ success: false, error: error.message });
     }
@@ -237,8 +194,16 @@ class AIController {
         return res.status(400).json({ success: false, error: 'Request ID required' });
       }
 
-      const result = await genApiService.checkStatus(requestId);
-      res.json(result);
+      const gen = await checkStatus(requestId);
+      if (!gen) return res.status(404).json({ success: false, error: 'Not found' });
+
+      res.json({
+        success: true,
+        status: gen.status,
+        output: gen.outputUrl,
+        requestId: gen.requestId,
+        error: gen.error || null
+      });
     } catch (error) {
       console.error('❌ Check Status Error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -323,6 +288,7 @@ class AIController {
       }
     }
   }
+
 }
 
 module.exports = new AIController();
