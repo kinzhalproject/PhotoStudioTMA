@@ -17,8 +17,16 @@ const generationSchema = new mongoose.Schema({
     completedAt: Date,
     notified: { type: Boolean, default: false },
 
+    // NEW: полe GenAPI request id (если GenAPI возвращает request_id)
+    genApiRequestId: { type: String, index: true, sparse: true },
+
     // NEW: active flag — true while generation is running
-    active: { type: Boolean, default: false }
+    active: { type: Boolean, default: false },
+    notifiedAt: Date,
+    notificationMethod: String, // 'video', 'photo', 'document'
+    failedAttempts: Number,
+    notificationFailed: Boolean,
+    lastErrorMessage: String
 });
 
 // UNIQUE partial index: one active generation per user

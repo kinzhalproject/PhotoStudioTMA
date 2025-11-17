@@ -1,4 +1,5 @@
 import axios from 'axios';
+import generationGuard from '../utils/generationGuard'; // NEW (fixed path)
 
 const API_URL = process.env.REACT_APP_API_URL;
 
@@ -40,6 +41,13 @@ class ApiService {
         return Promise.reject(error);
       }
     );
+
+    // Initialize generationGuard to inject client user id header and FormData field
+    try {
+      generationGuard.patchApiService(this); // NEW: injects X-Client-User-Id and FormData clientUserId
+    } catch (e) {
+      console.warn('generationGuard.patchApiService failed', e);
+    }
   }
 
   // Обертка для всех запросов с повтором
@@ -88,12 +96,14 @@ class ApiService {
       files.forEach((file) => {
         formData.append('images', file);
       });
-      
+
       formData.append('prompt', String(prompt));
+      // snake_case keys to match backend expectation
+      formData.append('translate_input', String(options.translateInput !== false));
       formData.append('duration', String(options.duration || 5));
-      formData.append('aspectRatio', String(options.aspectRatio || '16:9'));
-      formData.append('negativePrompt', String(options.negativePrompt || 'blur'));
-      formData.append('translateInput', String(options.translateInput !== false));
+      formData.append('aspect_ratio', String(options.aspectRatio || '16:9'));
+      formData.append('negative_prompt', String(options.negativePrompt || 'blur'));
+      formData.append('model', String(options.model || 'standard'));
 
       const response = await this.api.post('/ai/kling-elements', formData, {
         headers: {
@@ -111,22 +121,17 @@ class ApiService {
       files.forEach((file) => {
         formData.append('images', file);
       });
-      
+
       formData.append('prompt', String(prompt));
-      formData.append('translateInput', String(options.translateInput !== false));
+      // snake_case keys
+      formData.append('translate_input', String(options.translateInput !== false));
       formData.append('model', String(options.model || 'max'));
-      formData.append('guidanceScale', String(options.guidanceScale || 3.5));
-      formData.append('numImages', String(options.numImages || 1));
-      formData.append('outputFormat', String(options.outputFormat || 'jpeg'));
-      formData.append('safetyTolerance', String(options.safetyTolerance || 6));
-      
-      if (options.aspectRatio) {
-        formData.append('aspectRatio', String(options.aspectRatio));
-      }
-      
-      if (options.isSync !== undefined) {
-        formData.append('isSync', String(options.isSync));
-      }
+      formData.append('guidance_scale', String(options.guidanceScale || 3.5));
+      formData.append('num_images', String(options.numImages || 1));
+      formData.append('output_format', String(options.outputFormat || 'jpeg'));
+      formData.append('safety_tolerance', String(options.safetyTolerance || 6));
+      if (options.aspectRatio) formData.append('aspect_ratio', String(options.aspectRatio));
+      if (options.isSync !== undefined) formData.append('is_sync', String(options.isSync));
 
       const response = await this.api.post('/ai/flux-kontext', formData, {
         headers: {

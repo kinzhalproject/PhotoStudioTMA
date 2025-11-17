@@ -1,6 +1,7 @@
 // services/telegram.service.js
 const Generation = require('../models/Generation');
 const User = require('../models/User');
+const genApiService = require('./genapi.service'); // добавлено
 
 const MAX_RETRIES = 7;
 const BASE_DELAY = 15_000;
@@ -27,7 +28,8 @@ async function sendTelegramResult(userId, outputUrl, attempt = 1) {
             caption,
             parse_mode: 'HTML',
             reply_markup: {
-                inline_keyboard: [[{ text: 'Скачать', url: outputUrl }]]
+                inline_keyboard: [[{ text: 'Скачать', url: outputUrl }]
+                ]
             }
         });
 
@@ -80,15 +82,41 @@ async function sendPendingResults(telegramId) {
 }
 
 async function sendAllPendingResults(limit = 200) {
+    // Берём и успехи, и network_error (чтобы перепроверить GenAPI)
     const pending = await Generation.find({
-        status: 'success',
-        outputUrl: { $exists: true },
+        status: { $in: ['success', 'network_error'] },
         notified: false
     }).sort({ completedAt: 1 }).limit(limit);
 
     for (const gen of pending) {
-        await sendTelegramResult(gen.userId, gen.outputUrl);
-        // small pause to avoid rate spikes
+        // Если network_error и нет outputUrl, попробуем дозвониться до GenAPI по genApiRequestId
+        if (gen.status === 'network_error' && !gen.outputUrl && gen.genApiRequestId) {
+            try {
+                const genApiStatus = await genApiService.checkStatus(gen.genApiRequestId);
+                if (genApiStatus && genApiStatus.status === 'success') {
+                    const output = genApiStatus.result?.[0] || genApiStatus.output || genApiStatus.full_response?.[0]?.url;
+                    if (output) {
+                        await Generation.updateOne({ _id: gen._id }, { status: 'success', outputUrl: output, completedAt: new Date() });
+                        gen.outputUrl = output;
+                        gen.status = 'success';
+                    }
+                } else if (genApiStatus && (genApiStatus.status === 'processing' || genApiStatus.status === 'starting')) {
+                    // ещё в работе — пропускаем
+                    continue;
+                } else if (genApiStatus && (genApiStatus.status === 'failed' || genApiStatus.status === 'error')) {
+                    await Generation.updateOne({ _id: gen._id }, { status: 'failed', error: genApiStatus.error || 'GenAPI failed' });
+                    continue;
+                }
+            } catch (e) {
+                console.warn('GenAPI checkStatus failed for', gen.genApiRequestId, e.message || e);
+                // не ломаем цикл — попробуем отправить/проверить другие записи
+            }
+        }
+
+        if (gen.outputUrl) {
+            await sendTelegramResult(gen.userId, gen.outputUrl);
+        }
+        // небольшая пауза
         await new Promise(r => setTimeout(r, 400));
     }
 }

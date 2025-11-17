@@ -14,6 +14,10 @@ const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
 
 const app = express();
 
+// ✅ КРИТИЧНО: Доверяем прокси (Cloudflare, nginx, load balancer и т.д.)
+// Это нужно для правильной работы rate limiting и X-Forwarded-For заголовков
+app.set('trust proxy', 1);
+
 // ✅ БЕЗОПАСНОСТЬ: Helmet защищает от распространенных веб-уязвимостей
 app.use(helmet({
   contentSecurityPolicy: false, // Отключаем CSP для Mini App

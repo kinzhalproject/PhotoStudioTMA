@@ -12,7 +12,8 @@ import {
   Wallet,
   RefreshCw,
 } from 'lucide-react';
-import apiService from '../services/api.service.js';
+import apiService from '../services/api.service';
+import generationGuard from '../utils/generationGuard'; // NEW (fixed path)
 import { useInterval } from '../hooks/useInterval';
 
 const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
@@ -36,43 +37,58 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     model: 'standard',
   });
 
+  // add UI banner state
+  const [banner, setBanner] = useState(null); // null | { type:'info'|'warning', text: string }
+
   // === REFS + ВЫЧИСЛЯЕМЫЕ ===
   const availableBalance = payment.balance - payment.pendingCost;
   const paymentRef = useRef(payment);
   const reconnectProcessingRef = useRef(false);
   const hasRestoredRef = useRef(false);
   const userId = useMemo(() => window.Telegram?.WebApp?.initDataUnsafe?.user?.id, []);
-
-  // === ОЧИСТКА localStorage ===
-  const clearActiveGeneration = () => {
-    localStorage.removeItem('kling_elements_active_gen');
-    localStorage.removeItem('kling_elements_user_id');
-  };
+  const SERVICE = 'kling-elements';
 
   // === ВОССТАНОВЛЕНИЕ ПРИ МОНТИРОВАНИИ ===
   useEffect(() => {
     if (hasRestoredRef.current) return;
 
-    const savedId = localStorage.getItem('kling_elements_active_gen');
-    const savedUserId = localStorage.getItem('kling_elements_user_id');
-
-    if (savedId && savedUserId && userId && savedUserId === String(userId)) {
-      setPayment(prev => ({
-        ...prev,
-        activeGenerationId: savedId,
-        hasActiveGeneration: true,
-      }));
+    const active = generationGuard.getActiveGeneration(SERVICE);
+    if (active && active.id && String(active.userId) === String(userId)) {
+      setPayment(prev => ({ ...prev, activeGenerationId: active.id, hasActiveGeneration: true }));
+      setBanner({ type: 'info', text: 'Генерация в процессе. Результат придёт в боте.' });
       hasRestoredRef.current = true;
-    } else {
-      clearActiveGeneration();
+      return;
     }
+
+    // fallback: server-side
+    (async () => {
+      try {
+        const resp = await apiService.get('/ai/my-generation');
+        if (resp?.success && resp.generation) {
+          const gen = resp.generation;
+          if (gen.active) {
+            generationGuard.acquireActiveGeneration(SERVICE, gen.requestId);
+            setPayment(prev => ({ ...prev, hasActiveGeneration: true, activeGenerationId: gen.requestId }));
+            setBanner({ type: 'info', text: 'У вас есть активная генерация — результат придёт в боте.' });
+          } else if (gen.status === 'success' && !gen.notified) {
+            setUi(u => ({ ...u, result: gen.output }));
+            setPayment(prev => ({ ...prev, hasActiveGeneration: false, activeGenerationId: gen.requestId }));
+            setBanner({ type: 'info', text: 'Результат готов — проверьте бот.' });
+          }
+        }
+      } catch (e) {
+        // ignore
+      } finally {
+        hasRestoredRef.current = true;
+      }
+    })();
   }, [userId]);
 
   // === ОЧИСТКА ПРИ РАЗМОНТИРОВАНИИ ===
   useEffect(() => {
     return () => {
       if (!payment.hasActiveGeneration && !payment.activeGenerationId) {
-        clearActiveGeneration();
+        generationGuard.clearActiveGeneration(SERVICE);
       }
     };
   }, [payment.hasActiveGeneration, payment.activeGenerationId]);
@@ -113,7 +129,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 hasActiveGeneration: false,
                 activeGenerationId: null,
               }));
-              clearActiveGeneration();
+              generationGuard.clearActiveGeneration(SERVICE);
               onBalanceUpdate?.(0, status.balance);
               tg?.showAlert?.('Результат восстановлен!');
             } else if (status.status === 'failed') {
@@ -125,7 +141,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 activeGenerationId: null,
                 hasActiveGeneration: false
               }));
-              clearActiveGeneration();
+              generationGuard.clearActiveGeneration(SERVICE);
 
               // Загружаем актуальный баланс (возможен возврат средств)
               await loadBalance();
@@ -161,6 +177,12 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       }
     };
 
+    // Initial online check — если монтируются в оффлайне, синхронизируем состояние сразу
+    if (!navigator.onLine) {
+      // помечаем, что у клиента нет активного локального подключения (UI не будет пытаться немедленно стартовать новый процесс)
+      setPayment(prev => ({ ...prev, hasActiveGeneration: false }));
+    }
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
@@ -185,7 +207,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               hasActiveGeneration: false,
               activeGenerationId: null,
             }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE);
             onBalanceUpdate?.(0, status.balance);
             tg?.showAlert?.('Видео готово! Результат отправлен в бот.');
           } else if (status.status === 'failed') {
@@ -196,7 +218,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               activeGenerationId: null,
               hasActiveGeneration: false
             }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE);
 
             // Загружаем актуальный баланс (возможен возврат средств при ошибке)
             loadBalance().catch(err => console.warn('Ошибка загрузки баланса:', err));
@@ -361,7 +383,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
             pendingCost: 0,
           }));
           setUi(prev => ({ ...prev, loading: false, error: null, result: null }));
-          clearActiveGeneration();
+          generationGuard.clearActiveGeneration(SERVICE, true);
           tg?.showAlert?.('Генерация сброшена. Можете начать новую.');
         }
       });
@@ -375,7 +397,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
           pendingCost: 0,
         }));
         setUi(prev => ({ ...prev, loading: false, error: null, result: null }));
-        clearActiveGeneration();
+        generationGuard.clearActiveGeneration(SERVICE, true);
         alert('Генерация сброшена.');
       }
     }
@@ -425,20 +447,18 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     try {
       tg?.MainButton?.showProgress?.();
 
-      const response = await apiService.klingElements(form.files, form.prompt, options);
+      // use safeStart wrapper to avoid overwriting other users' local slot
+      const response = await generationGuard.safeStartKlingElements(apiService, form.files, form.prompt, options);
 
-      if (response.success) {
+      if (response && response.success) {
         if (response.requestId) {
-          // КРИТИЧЕСКИ ВАЖНО: генерация запущена на сервере!
+          generationGuard.acquireActiveGeneration(SERVICE, response.requestId);
+          setPayment(prev => ({ ...prev, activeGenerationId: response.requestId }));
           generationStarted = true;
-          const id = response.requestId;
-          setPayment(prev => ({ ...prev, activeGenerationId: id }));
-          localStorage.setItem('kling_elements_active_gen', id);
-          if (userId) localStorage.setItem('kling_elements_user_id', String(userId));
         }
 
         if (response.output) {
-          // Результат получен сразу (быстрая генерация)
+          // immediate result
           setUi(prev => ({ ...prev, result: response.output }));
           if (response.balance !== undefined) {
             setPayment(prev => ({
@@ -448,19 +468,16 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               hasActiveGeneration: false,
               activeGenerationId: null,
             }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE, true);
             onBalanceUpdate?.(0, response.balance);
           }
           tg?.showAlert?.('Видео готово!');
         } else {
-          // Генерация запущена, ждём результата
-          tg?.showAlert?.(
-              'Генерация запущена!\n\n' +
-              'Результат будет отправлен в Telegram бот и в "Историю".'
-          );
+          // generation started on server
+          tg?.showAlert?.('Генерация запущена! Результат будет отправлен в бот и Историю.');
         }
       } else {
-        throw new Error(response.message || 'Ошибка генерации');
+        throw new Error(response?.error || response?.message || 'Ошибка генерации');
       }
     } catch (err) {
       console.error('Ошибка генерации:', err);
@@ -524,7 +541,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
               activeGenerationId: null,
             }));
             onBalanceUpdate?.(payment.servicePrice);
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE);
 
             const isNetworkError = /timeout|network|fetch/i.test(err.message);
             if (tg?.showPopup) {
@@ -565,8 +582,8 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     }
   };
 
+  // Проверяем активные генерации более строго
   const handleSubmit = async () => {
-    // Проверяем активные генерации более строго
     if (payment.hasActiveGeneration || payment.isProcessing || payment.activeGenerationId) {
       tg?.showAlert?.('Дождитесь завершения текущей генерации');
       return;
@@ -611,6 +628,16 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   const handleGoToBalance = () => {
     window.dispatchEvent(new CustomEvent('navigate-to-balance'));
   };
+
+  // Render: show banner near top of component
+  // inside JSX return put:
+  /*
+    {banner && (
+      <div className={`banner banner-${banner.type}`}>
+        {banner.text}
+      </div>
+    )}
+  */
 
   // === JSX ===
   return (

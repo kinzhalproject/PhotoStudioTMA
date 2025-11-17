@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import apiService from '../services/api.service';
+import generationGuard from '../utils/generationGuard'; // NEW (fixed path)
 import { useInterval } from '../hooks/useInterval';
 
 const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
@@ -49,38 +50,54 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     isSync: false,
   });
 
+  const [banner, setBanner] = useState(null);
+  const SERVICE = 'flux-kontext';
+
   // === ВЫЧИСЛЯЕМЫЕ ЗНАЧЕНИЯ ===
   const availableBalance = payment.balance;
   const paymentRef = useRef(payment);
   const hasRestoredRef = useRef(false);
   const userId = useMemo(() => window.Telegram?.WebApp?.initDataUnsafe?.user?.id, []);
 
-  // === ОЧИСТКА localStorage ===
-  const clearActiveGeneration = () => {
-    localStorage.removeItem('flux_kontext_active_gen');
-    localStorage.removeItem('flux_kontext_user_id');
-  };
-
   // === ВОССТАНОВЛЕНИЕ ПРИ МОНТИРОВАНИИ ===
   useEffect(() => {
     if (hasRestoredRef.current) return;
-
-    const savedId = localStorage.getItem('flux_kontext_active_gen');
-    const savedUserId = localStorage.getItem('flux_kontext_user_id');
-
-    if (savedId && savedUserId && userId && savedUserId === String(userId)) {
-      setPayment(prev => ({ ...prev, activeGenerationId: savedId }));
+    // Try restore from generationGuard (owns namespaced key)
+    const active = generationGuard.getActiveGeneration(SERVICE);
+    if (active && active.id && String(active.userId) === String(userId)) {
+      setPayment(prev => ({ ...prev, activeGenerationId: active.id, hasActiveGeneration: true }));
+      setBanner({ type: 'info', text: 'Генерация в процессе. Результат придёт в боте.' });
       hasRestoredRef.current = true;
-    } else {
-      clearActiveGeneration();
+      return;
     }
+    // Fallback to server-side last generation
+    (async () => {
+      try {
+        const resp = await apiService.get('/ai/my-generation');
+        if (resp?.success && resp.generation) {
+          const gen = resp.generation;
+          if (gen.active) {
+            generationGuard.acquireActiveGeneration(SERVICE, gen.requestId);
+            setPayment(prev => ({ ...prev, activeGenerationId: gen.requestId, hasActiveGeneration: true }));
+            setBanner({ type: 'info', text: 'У вас есть активная генерация — результат придёт в боте.' });
+          } else if (gen.status === 'success' && !gen.notified) {
+            setPayment(prev => ({ ...prev, activeGenerationId: gen.requestId, hasActiveGeneration: false }));
+            setBanner({ type: 'info', text: 'Результат готов — посмотрите его в боте.' });
+          }
+        }
+      } catch (e) {
+        // ignore
+      } finally {
+        hasRestoredRef.current = true;
+      }
+    })();
   }, [userId]);
 
   // === ОЧИСТКА ПРИ РАЗМОНТИРОВАНИИ ===
   useEffect(() => {
     return () => {
       if (!payment.hasActiveGeneration && !payment.activeGenerationId) {
-        clearActiveGeneration();
+        generationGuard.clearActiveGeneration(SERVICE);
       }
     };
   }, [payment.hasActiveGeneration, payment.activeGenerationId]);
@@ -117,13 +134,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               hasActiveGeneration: false,
               activeGenerationId: null,
             }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE);
             onBalanceUpdate?.(0, status.balance);
             tg?.showAlert('Результат восстановлен!');
           } else if (status.status === 'failed') {
             setUi(prev => ({ ...prev, error: 'Генерация не удалась' }));
             setPayment(prev => ({ ...prev, activeGenerationId: null, hasActiveGeneration: false }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE);
           }
         }
       } catch (err) {
@@ -141,7 +158,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
       }
     };
 
-    if (!navigator.online) {
+    if (!navigator.onLine) {
+      // navigator.onLine (правильное имя)
       setPayment(prev => ({ ...prev, hasActiveGeneration: false }));
     }
 
@@ -168,13 +186,13 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                 hasActiveGeneration: false,
                 activeGenerationId: null,
               }));
-              clearActiveGeneration();
+              generationGuard.clearActiveGeneration(SERVICE);
               onBalanceUpdate?.(0, status.balance);
               tg?.showAlert('Результат восстановлен через polling!');
             } else if (status.status === 'failed') {
               setUi(prev => ({ ...prev, error: 'Генерация не удалась' }));
               setPayment(prev => ({ ...prev, activeGenerationId: null, hasActiveGeneration: false }));
-              clearActiveGeneration();
+              generationGuard.clearActiveGeneration(SERVICE);
             }
           })
           .catch(err => console.warn('Polling ошибка:', err));
@@ -332,19 +350,15 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     setPayment(prev => ({ ...prev, isProcessing: true, hasActiveGeneration: true }));
     setUi(prev => ({ ...prev, loading: true, error: null, result: null }));
 
-    // const previousBalance = payment.balance;
-    // const newPendingCost = payment.pendingCost + payment.servicePrice;
-
-    // setPayment(prev => ({
-    //   ...prev,
-    //   balance: prev.balance - payment.servicePrice,
-    //   pendingCost: newPendingCost,
-    // }));
+    const previousBalance = payment.balance;
+    // optimistic update
     setPayment(prev => ({
       ...prev,
       balance: prev.balance - payment.servicePrice
     }))
     onBalanceUpdate?.(-payment.servicePrice);
+
+    let generationStarted = false; // NEW: флаг как в Kling
 
     const timeoutId = setTimeout(() => {
       if (paymentRef.current.isProcessing || paymentRef.current.hasActiveGeneration) {
@@ -356,16 +370,16 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
     try {
       tg?.MainButton.showProgress();
 
-      const response = await apiService.fluxKontext(form.files, form.prompt, options);
+      // use safeStart wrapper
+      const response = await generationGuard.safeStartFluxKontext(apiService, form.files, form.prompt, options);
 
-      if (response.success) {
+      if (response && response.success) {
+        // if server returned requestId — mark that generation was accepted
         if (response.requestId) {
+          generationGuard.acquireActiveGeneration(SERVICE, response.requestId);
           const requestId = response.requestId;
           setPayment(prev => ({ ...prev, activeGenerationId: requestId }));
-          localStorage.setItem('flux_kontext_active_gen', requestId);
-          if (userId) {
-            localStorage.setItem('flux_kontext_user_id', String(userId));
-          }
+          generationStarted = true;
         }
 
         if (response.output) {
@@ -378,57 +392,75 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               hasActiveGeneration: false,
               activeGenerationId: null,
             }));
-            clearActiveGeneration();
+            generationGuard.clearActiveGeneration(SERVICE, true);
             onBalanceUpdate?.(0, response.balance);
           }
-          tg?.showAlert?.('Изображение успешно обработано!\n\nНе забудьте скачать результат, чтобы не потерять его.');
+          tg?.showAlert?.('Изображение успешно обработано!');
         }
       } else {
-        throw new Error('Ошибка обработки изображения');
+        throw new Error(response?.error || response?.message || 'Ошибка обработки изображения');
       }
     } catch (err) {
-      // setPayment(prev => ({
-      //   ...prev,
-      //   balance: previousBalance,
-      //   pendingCost: prev.pendingCost,
-      //   hasActiveGeneration: false,
-      // }));
-      // onBalanceUpdate?.(payment.servicePrice);
-
       const userMessage = err.response?.data?.error || err.message || 'Произошла ошибка при обработке';
       setUi(prev => ({ ...prev, error: userMessage }));
-      //
-      // clearActiveGeneration();
-      if (payment.activeGenerationId){
+
+      if (generationStarted) {
+        // Сервер принял задачу — не откатываем баланс
         setPayment(prev => ({
           ...prev,
           hasActiveGeneration: true,
         }));
-      }
-      if (err.response?.status === 402) {
-        loadBalance();
-        setPayment(prev => ({ ...prev, pendingCost: 0 }));
-        onBalanceUpdate?.();
-        clearActiveGeneration();
-      } else if (err.response?.status === 429) {
-        setUi(prev => ({ ...prev, error: 'Слишком много запросов. Подождите немного' }));
-      } else if (err.code === 'ECONNABORTED') {
-        setUi(prev => ({ ...prev, error: 'Таймаут. Проверьте интернет соединение' }));
-      }
-
-      const isNetworkError = ['ECONNABORTED', 'ETIMEDOUT'].includes(err.code) ||
-          /timeout|network|Network Error/i.test(err.message);
-
-      if (tg?.showPopup) {
-        tg.showPopup({
-          title: isNetworkError ? 'Проблема с сетью' : 'Ошибка генерации',
-          message: isNetworkError
-              ? `${userMessage}\n\nРезультат будет отправлен в Telegram-бот, когда генерация завершится!`
-              : userMessage,
-          buttons: [{ id: 'close', type: 'cancel', text: 'Закрыть' }],
-        });
+        if (tg?.showPopup) {
+          tg.showPopup({
+            title: 'Генерация запущена',
+            message: 'Запрос обработан сервером.\nРезультат придёт в Истории и бот, даже если вы закроете приложение.',
+            buttons: [{ id: 'ok', type: 'default', text: 'Понятно' }],
+          });
+        }
       } else {
-        alert(userMessage);
+        // Генерация не стартовала — попробуем откатить / восстановить баланс
+        try {
+          await loadBalance();
+          const serverBalanceChanged = paymentRef.current.balance < previousBalance;
+          if (serverBalanceChanged) {
+            // неожиданный случай — сервер списал деньги
+            setPayment(prev => ({ ...prev, hasActiveGeneration: true }));
+            if (tg?.showPopup) {
+              tg.showPopup({
+                title: 'Генерация запущена',
+                message: 'Запрос, видимо, обработан сервером. Проверьте Историю и бот.',
+                buttons: [{ id: 'ok', type: 'default', text: 'Понятно' }],
+              });
+            }
+          } else {
+            // баланс не изменился — откатываем локальный optimistic update
+            setPayment(prev => ({
+              ...prev,
+              balance: previousBalance,
+              hasActiveGeneration: false,
+              activeGenerationId: null,
+            }));
+            onBalanceUpdate?.(payment.servicePrice);
+            generationGuard.clearActiveGeneration(SERVICE);
+            if (tg?.showPopup) {
+              tg.showPopup({
+                title: 'Ошибка',
+                message: userMessage,
+                buttons: [{ id: 'close', type: 'cancel', text: 'Закрыть' }],
+              });
+            }
+          }
+        } catch (balanceErr) {
+          // если не удалось проверить баланс — пометить как возможную стартованную задачу
+          setPayment(prev => ({ ...prev, hasActiveGeneration: true }));
+          if (tg?.showPopup) {
+            tg.showPopup({
+              title: 'Нет соединения',
+              message: 'Не удалось проверить баланс. Если генерация была принята — результат придёт в бот.',
+              buttons: [{ id: 'ok', type: 'default', text: 'Понятно' }],
+            });
+          }
+        }
       }
     } finally {
       clearTimeout(timeoutId);
@@ -779,6 +811,15 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
               </button>
           )}
         </div>
+
+        {banner && (
+            <div className={`banner banner-${banner.type}`} style={{ position: 'fixed', top: '0', left: '0', right: '0', zIndex: '2000', padding: '12px 20px', borderRadius: '0 0 12px 12px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: banner.type === 'error' ? '#fee2e2' : '#e0f2fe', border: banner.type === 'error' ? '1px solid #f44336' : '1px solid #2196F3' }}>
+              <span style={{ color: banner.type === 'error' ? '#d32f2f' : '#0d47a1', fontSize: '15px', fontWeight: '500' }}>{banner.text}</span>
+              <button onClick={() => setBanner(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0 8px' }}>
+                <X style={{ width: '16px', height: '16px' }} />
+              </button>
+            </div>
+        )}
 
         <style>{`
         @keyframes spin {

@@ -28,9 +28,7 @@ function App() {
   const [appMode, setAppMode] = useState(process.env.REACT_APP_MODE);
   const [balance, setBalance] = useState(0);
   const [loadingBalance, setLoadingBalance] = useState(true);
-  // const [videoLoaded, setVideoLoaded] = useState(false);
-  // const canvasRef = useRef(null);
-  // const videoRef = useRef(null);
+
 
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [videoError, setVideoError] = useState(false);

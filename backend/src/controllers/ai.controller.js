@@ -202,7 +202,10 @@ class AIController {
         status: gen.status,
         output: gen.outputUrl,
         requestId: gen.requestId,
-        error: gen.error || null
+        error: gen.error || null,
+        notified: !!gen.notified,
+        active: !!gen.active,
+        genApiRequestId: gen.genApiRequestId || null
       });
     } catch (error) {
       console.error('❌ Check Status Error:', error);
@@ -286,6 +289,41 @@ class AIController {
           error: error.message || 'Download failed'
         });
       }
+    }
+  }
+
+  // NEW: вернуть последнюю (или активную) генерацию текущего пользователя
+  async myGeneration(req, res) {
+    try {
+      const user = req.user;
+      if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+      // Сначала ищем active задачу, если нет — последнюю
+      let gen = await Generation.findOne({ userId: user._id, active: true }).sort({ createdAt: -1 });
+      if (!gen) {
+        gen = await Generation.findOne({ userId: user._id }).sort({ createdAt: -1 });
+      }
+
+      if (!gen) {
+        return res.json({ success: true, generation: null });
+      }
+
+      res.json({
+        success: true,
+        generation: {
+          requestId: gen.requestId,
+          status: gen.status,
+          output: gen.outputUrl,
+          notified: !!gen.notified,
+          active: !!gen.active,
+          createdAt: gen.createdAt,
+          completedAt: gen.completedAt || null,
+          genApiRequestId: gen.genApiRequestId || null
+        }
+      });
+    } catch (err) {
+      console.error('❌ myGeneration error:', err);
+      res.status(500).json({ success: false, error: err.message });
     }
   }
 
