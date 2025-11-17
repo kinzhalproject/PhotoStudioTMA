@@ -428,7 +428,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             if (tg?.showPopup) {
               tg.showPopup({
                 title: 'Генерация запущена',
-                message: 'Запрос, видимо, обработан сервером. Проверьте Историю и бот.',
+                message: 'Запрос, обработан сервером. Проверьте Историю и бот.',
                 buttons: [{ id: 'ok', type: 'default', text: 'Понятно' }],
               });
             }
@@ -528,7 +528,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
             <div>
               <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wand2 style={{ width: '28px', height: '28px', color: '#A78BFA' }} />
-                Измени изображение!
+                Реставрация фото
               </h2>
               <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 36px' }}>
                 Восстановление и улучшение фотографий
@@ -705,7 +705,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                 <div>
                   <strong>Генерация на сервере...</strong><br />
                   <span style={{ fontSize: '14px', color: '#92400e' }}>
-                Результат придёт в Историю и в бот, даже если вы закроете приложение
+                Результат придёт в бот, даже если вы закроете приложение
               </span>
                 </div>
               </div>

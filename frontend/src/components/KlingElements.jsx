@@ -699,7 +699,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 placeholder="Например: человек улыбается и машет рукой"
                 disabled={ui.loading}
                 rows={4}
-                style={{ width: '100%', padding: '16px', fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px', resize: 'vertical' }}
+                style={{ width: '100%', padding: '16px', fontFamily: 'inherit',  fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px', resize: 'vertical' }}
                 onFocus={e => e.target.style.borderColor = '#FF6B6B'}
                 onBlur={e => e.target.style.borderColor = '#e5e7eb'}
             />
@@ -759,25 +759,27 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                     <Loader style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite', color: '#d97706', flexShrink: 0 }} />
                     <div>
                       <strong style={{ display: 'block', marginBottom: '4px' }}>Генерация на сервере...</strong>
-                      <span style={{ fontSize: '14px', color: '#92400e' }}>Результат придёт в Историю и бот</span>
+                      <span style={{ fontSize: '14px', color: '#92400e' }}>
+                Результат придёт в бот, даже если вы закроете приложение
+                      </span>
                     </div>
                   </div>
-                  <button
-                      onClick={handleResetGeneration}
-                      style={{
-                        background: '#dc2626',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '8px 16px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
-                  >
-                    Сбросить
-                  </button>
+                  {/*<button*/}
+                  {/*    onClick={handleResetGeneration}*/}
+                  {/*    style={{*/}
+                  {/*      background: '#dc2626',*/}
+                  {/*      color: 'white',*/}
+                  {/*      border: 'none',*/}
+                  {/*      borderRadius: '8px',*/}
+                  {/*      padding: '8px 16px',*/}
+                  {/*      fontSize: '13px',*/}
+                  {/*      fontWeight: '600',*/}
+                  {/*      cursor: 'pointer',*/}
+                  {/*      whiteSpace: 'nowrap'*/}
+                  {/*    }}*/}
+                  {/*>*/}
+                  {/*  Сбросить*/}
+                  {/*</button>*/}
                 </div>
               </div>
           )}
@@ -812,30 +814,30 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
                 {payment.loadingBalance ? 'Загрузка...' : `Баланс: ${payment.balance}₽ (доступно: ${availableBalance}₽)`}
               </span>
               </div>
-              <button
-                  onClick={handleRefreshBalance}
-                  disabled={payment.loadingBalance}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: payment.loadingBalance ? 'not-allowed' : 'pointer',
-                    padding: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    marginRight: '12px',
-                    opacity: payment.loadingBalance ? 0.5 : 1
-                  }}
-                  title="Обновить баланс"
-              >
-                <RefreshCw
-                    style={{
-                      width: '18px',
-                      height: '18px',
-                      color: '#6b7280',
-                      animation: payment.loadingBalance ? 'spin 1s linear infinite' : 'none'
-                    }}
-                />
-              </button>
+              {/*<button*/}
+              {/*    onClick={handleRefreshBalance}*/}
+              {/*    disabled={payment.loadingBalance}*/}
+              {/*    style={{*/}
+              {/*      background: 'transparent',*/}
+              {/*      border: 'none',*/}
+              {/*      cursor: payment.loadingBalance ? 'not-allowed' : 'pointer',*/}
+              {/*      padding: '4px',*/}
+              {/*      display: 'flex',*/}
+              {/*      alignItems: 'center',*/}
+              {/*      marginRight: '12px',*/}
+              {/*      opacity: payment.loadingBalance ? 0.5 : 1*/}
+              {/*    }}*/}
+              {/*    title="Обновить баланс"*/}
+              {/*>*/}
+              {/*  <RefreshCw*/}
+              {/*      style={{*/}
+              {/*        width: '18px',*/}
+              {/*        height: '18px',*/}
+              {/*        color: '#6b7280',*/}
+              {/*        animation: payment.loadingBalance ? 'spin 1s linear infinite' : 'none'*/}
+              {/*      }}*/}
+              {/*  />*/}
+              {/*</button>*/}
               <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>Стоимость: {payment.servicePrice}₽</div>
             </div>
           </div>
