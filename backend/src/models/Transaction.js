@@ -152,12 +152,10 @@ const transactionSchema = new mongoose.Schema({
 });
 
 // ============= ИНДЕКСЫ =============
-// Составные индексы для оптимизации запросов
+// Составные индексы для оптимизации запросов (избегаем дублирования с полевыми индексами)
 transactionSchema.index({ userId: 1, createdAt: -1 });
 transactionSchema.index({ telegramId: 1, createdAt: -1 });
 transactionSchema.index({ type: 1, status: 1, createdAt: -1 });
-transactionSchema.index({ 'paymentData.providerPaymentId': 1 }, { sparse: true });
-transactionSchema.index({ 'usageData.requestId': 1 }, { sparse: true });
 transactionSchema.index({ status: 1, createdAt: -1 });
 
 // ============= ВИРТУАЛЬНЫЕ ПОЛЯ =============

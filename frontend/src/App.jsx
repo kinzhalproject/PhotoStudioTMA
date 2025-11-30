@@ -4,6 +4,8 @@ import KlingElements from './components/KlingElements';
 import RealESRGAN from './components/RealESRGAN';
 import FluxKontext from './components/FluxKontext';
 import HowItWorks from './components/HowItWorks';
+import AdminStats from './components/AdminStats';
+import BroadcastPanel from './components/BroadcastPanel';
 import apiService from './services/api.service';
 
 import Balance from './components/Balance';
@@ -315,8 +317,12 @@ function App() {
         return <AboutService onBack={handleBack} />;
       case 'support':
         return <Support onBack={handleBack} />;
+      case 'admin':
+        return <AdminStats onBack={handleBack} tg={tg} onSelectBroadcast={() => setSelectedModel('broadcast')} />;
+      case 'broadcast':
+        return <BroadcastPanel onBack={() => setSelectedModel('admin')} />;
       default:
-        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} onBalanceClick={handleBalanceClick} />;
+        return <ModelSelector onSelect={handleModelSelect} appMode={appMode} balance={balance} onBalanceClick={handleBalanceClick} tg={tg} />;
     }
   };
 

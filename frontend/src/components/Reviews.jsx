@@ -10,7 +10,7 @@ const Reviews = ({ onBack }) => {
   const [formData, setFormData] = useState({
     rating: 5,
     text: '',
-    service: 'both'
+    service: 'general'  // Изменено с 'both' на 'general'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -76,13 +76,18 @@ const Reviews = ({ onBack }) => {
           alert('✅ Спасибо за отзыв! ⭐');
         }
         
-        setFormData({ rating: 5, text: '', service: 'both' });
+        setFormData({ rating: 5, text: '', service: 'general' });
         await loadReviews();
       }
     } catch (error) {
       console.error('Error submitting review:', error);
       const errorMessage = error.response?.data?.error || 'Ошибка отправки отзыва';
       const tg = window.Telegram?.WebApp;
+      if (tg && tg.showAlert) {
+        tg.showAlert(errorMessage);
+      } else {
+        alert(errorMessage);
+      }
       if (tg && tg.showAlert) {
         tg.showAlert(errorMessage);
       } else {

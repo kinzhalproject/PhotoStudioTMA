@@ -38,7 +38,7 @@ const userSchema = new mongoose.Schema({
   languageCode: {
     type: String,
     default: 'ru',
-    enum: ['ru', 'en', 'uk'],
+    enum: ['ru', 'en', 'uk', 'de'],
     lowercase: true
   },
   
@@ -115,12 +115,10 @@ const userSchema = new mongoose.Schema({
 });
 
 // ============= ИНДЕКСЫ =============
-// Составные индексы для частых запросов
-userSchema.index({ telegramId: 1 }, { unique: true });
+// Составные индексы для частых запросов (избегаем дублирования с полевыми индексами)
 userSchema.index({ createdAt: -1 });
 userSchema.index({ balance: -1 });
 userSchema.index({ isActive: 1, isBlocked: 1 });
-userSchema.index({ lastActivity: -1 });
 
 // ============= ВИРТУАЛЬНЫЕ ПОЛЯ =============
 // Полное имя пользователя
@@ -246,24 +244,28 @@ userSchema.methods.incrementStats = async function(service) {
 userSchema.statics.findOrCreateByTelegramId = async function(telegramData) {
   const { id, first_name, last_name, username, language_code } = telegramData;
   
-  let user = await this.findOne({ telegramId: id });
+  // Используем findOneAndUpdate для atomicity (避免 race condition)
+  const user = await this.findOneAndUpdate(
+    { telegramId: id },
+    {
+      $set: {
+        firstName: first_name,
+        lastName: last_name,
+        username: username,
+        languageCode: language_code || 'ru',
+        lastActivity: new Date()
+      }
+    },
+    {
+      upsert: true,
+      new: true,
+      runValidators: true
+    }
+  );
   
-  if (!user) {
-    user = await this.create({
-      telegramId: id,
-      firstName: first_name,
-      lastName: last_name,
-      username: username,
-      languageCode: language_code || 'ru'
-    });
+  if (user.createdAt === user.updatedAt) {
+    // Новый пользователь (createdAt === updatedAt значит только что создан)
     console.log(`✅ Создан новый пользователь: ${id} (${first_name})`);
-  } else {
-    // Обновляем информацию при входе
-    user.firstName = first_name || user.firstName;
-    user.lastName = last_name || user.lastName;
-    user.username = username || user.username;
-    user.lastActivity = new Date();
-    await user.save();
   }
   
   return user;

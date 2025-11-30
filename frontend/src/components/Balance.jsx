@@ -12,8 +12,10 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   const [currentPaymentId, setCurrentPaymentId] = useState(null);
   const [paymentTimeLeft, setPaymentTimeLeft] = useState(null);
   const [paymentUrl, setPaymentUrl] = useState(null);
+  const [paymentConfirmedByServer, setPaymentConfirmedByServer] = useState(false);
   const pollingIntervalRef = useRef(null);
   const timerIntervalRef = useRef(null);
+  const initialBalanceRef = useRef(initialBalance || 0);
 
   // Загружаем пакеты из бэкенда
   useEffect(() => {
@@ -202,7 +204,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
         const response = await apiService.checkPaymentStatus(paymentId);
         
         if (response.success && response.payment.status === 'succeeded') {
-          console.log('✅ Платеж подтвержден!');
+          console.log('✅ Платеж подтвержден СЕРВЕРОМ!');
           clearInterval(pollingIntervalRef.current);
           if (timerIntervalRef.current) {
             clearInterval(timerIntervalRef.current);
@@ -215,6 +217,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
           setCurrentPaymentId(null);
           setPaymentTimeLeft(null);
           setPaymentUrl(null);
+          setPaymentConfirmedByServer(true); // ✅ Только теперь!
 
           // Показываем уведомление
           const tg = window.Telegram?.WebApp;
@@ -224,7 +227,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
             alert('✅ Платеж успешен! Баланс обновлен.');
           }
 
-          // Обновляем баланс
+          // Обновляем баланс (и только теперь он должен измениться)
           await refreshBalance();
           await loadPaymentHistory();
         } else if (response.payment && response.payment.status === 'canceled') {
@@ -263,15 +266,27 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   };
 
   /**
-   * ✅ Обновить баланс с сервера
+   * ✅ Обновить баланс с сервера (НЕ ТРОГАТЬ ДО WEBHOOK!)
    */
   const refreshBalance = async () => {
     try {
       const response = await apiService.getBalance();
       if (response.success) {
-        setBalance(response.balance);
-        if (onBalanceUpdate) {
-          onBalanceUpdate(undefined, response.balance);
+        console.log('📊 Баланс с сервера:', response.balance, 'Начальный баланс:', initialBalanceRef.current);
+        
+        // ✅ ЗАЩИТА: Показываем баланс ТОЛЬКО если он изменился (webhook обновил)
+        if (response.balance > initialBalanceRef.current) {
+          console.log('✅ Баланс увеличился! Обновляем UI');
+          setBalance(response.balance);
+          initialBalanceRef.current = response.balance;
+          setPaymentConfirmedByServer(true);
+          
+          if (onBalanceUpdate) {
+            onBalanceUpdate(undefined, response.balance);
+          }
+        } else {
+          console.log('⚠️ Баланс не изменился. Webhook еще не обработался.');
+          setBalance(initialBalanceRef.current);
         }
       }
     } catch (error) {
@@ -311,9 +326,11 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
     if (!confirmed) return;
 
     setProcessing(true);
+    setPaymentConfirmedByServer(false); // ✅ Сбрасываем флаг подтверждения
 
     try {
       console.log('💳 Создание платежа на сумму:', amount);
+      console.log('📊 Текущий баланс:', balance);
 
       const response = await apiService.createPayment(
         amount,
@@ -327,7 +344,9 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
         localStorage.setItem('paymentUrl', response.payment.confirmationUrl);
         setPaymentUrl(response.payment.confirmationUrl);
         
-        console.log('🔗 Redirecting to payment URL:', response.payment.confirmationUrl);
+        console.log('🔗 Платеж создан, ID:', response.payment.id);
+        console.log('⏳ Баланс НЕ ОБНОВЛЯЕТСЯ ДО WEBHOOK!');
+        console.log('📋 Ожидаем подтверждение от YooKassa...');
 
         if (tg && tg.showAlert) {
           tg.showAlert('💳 Сейчас откроется страница оплаты. У вас есть 10 минут для завершения оплаты.');

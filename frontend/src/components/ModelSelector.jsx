@@ -1,6 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
-const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
+const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick, tg }) => {
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Проверяем, является ли пользователь админом по Telegram ID
+  useEffect(() => {
+    const checkAdmin = () => {
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        const userTelegramId = tg.initDataUnsafe.user.id;
+        
+        // Получаем список админ ID из env переменной
+        const adminIds = (process.env.REACT_APP_ADMIN_IDS || '').split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
+        
+        const isUserAdmin = adminIds.includes(userTelegramId);
+        setIsAdmin(isUserAdmin);
+        console.log(`🔐 Admin check: user ID ${userTelegramId} - ${isUserAdmin ? 'IS ADMIN ✅' : 'NOT ADMIN'}`);
+      }
+    };
+
+    checkAdmin();
+  }, [tg]);
 
   const cards = [
     {
@@ -69,6 +88,18 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
     }
   ];
 
+  // Добавляем админ-карточку, если пользователь админ
+  const adminCard = {
+    id: 'admin',
+    name: 'Админ-Панель',
+    description: '📊 Статистика\n👥 Пользователи\n💳 Транзакции\n✨ Новые пользователи',
+    icon: '⚙️',
+    color: '#8b5cf6',
+    badge: 'ADMIN'
+  };
+
+  const displayCards = isAdmin ? [...cards, adminCard] : cards;
+
   const handleCardClick = (cardId) => {
     if (cardId === 'balance' && onBalanceClick) {
       // Специальная обработка для пополнения баланса
@@ -88,7 +119,7 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
           gap: '24px',
           padding: '0 0 20px 0'
         }}>
-          {cards.map((card) => (
+          {displayCards.map((card) => (
             <div
               key={card.id}
               onClick={() => handleCardClick(card.id)}
@@ -119,9 +150,10 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
                   backgroundColor: card.color === '#FF6B6B' || card.color === '#a855f7' ? '#d1fae5' : 
                                  card.color === '#A78BFA' || card.color === '#8b5cf6' ? '#f3e8ff' : 
                                  card.color === '#3b82f6' || card.color === '#0088cc' ? '#dbeafe' : 
-                                 card.color === '#eab308' ? '#fef3c7' : '#d1fae5',
+                                 card.color === '#eab308' ? '#fef3c7' :
+                                 card.color === '#8b5cf6' ? '#ede9fe' : '#d1fae5',
                   color: card.color === '#FF6B6B' ? '#065f46' : 
-                         card.color === '#A78BFA' || card.color === '#8b5cf6' || card.color === '#a855f7' ? '#6b21a8' : 
+                         card.color === '#A78BFA' || card.color === '#8b5cf6' ? '#6b21a8' : 
                          card.color === '#3b82f6' || card.color === '#0088cc' ? '#1e40af' : 
                          card.color === '#eab308' ? '#92400e' : '#065f46',
                   padding: '8px 16px', 
@@ -166,7 +198,8 @@ const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick }) => {
                 {card.id === 'kling' || card.id === 'flux' ? 'выбрать' : 
                  card.id === 'reviews' ? 'написать отзыв' : 
                  card.id === 'balance' ? 'пополнить' :
-                 card.id === 'personalOrder' ? 'заказать':
+                 card.id === 'personalOrder' ? 'заказать' :
+                 card.id === 'admin' ? 'открыть' :
                  card.id === 'support' ? 'связаться с нами' : 'подробнее'}
               </button>
             </div>

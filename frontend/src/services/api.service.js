@@ -287,6 +287,34 @@ class ApiService {
     });
   }
 
+  // ===== МЕТОДЫ ДЛЯ АДМИНИСТРАТОРА =====
+  // Получить статистику администратора
+  async getAdminStats() {
+    return this._requestWithRetry(async () => {
+      const response = await this.api.get('/admin/stats');
+      return response.data;
+    });
+  }
+
+  // Отправить рассылку
+  async sendBroadcast(broadcastData) {
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post('/broadcast/send', broadcastData);
+      return response.data;
+    });
+  }
+
+  // Отправить сообщение одному пользователю
+  async sendToUser(telegramId, message) {
+    return this._requestWithRetry(async () => {
+      const response = await this.api.post('/broadcast/send-to-user', {
+        telegramId,
+        message
+      });
+      return response.data;
+    });
+  }
+
   // ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ =====
 
   // Универсальный метод GET

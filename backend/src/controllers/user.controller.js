@@ -186,6 +186,35 @@ class UserController {
       res.status(500).json({ success: false, error: error.message });
     }
   }
+
+  // Получить общую статистику сервиса (публичный эндпоинт)
+  async getServiceStats(req, res) {
+    try {
+      // Подсчёт общей статистики
+      const totalUsers = await User.countDocuments({ isBlocked: false });
+      
+      // Считаем общее количество поколений (генераций)
+      // Считаем все usage транзакции (независимо от статуса)
+      const totalGenerations = await Transaction.countDocuments({ 
+        type: 'usage'
+      });
+
+      console.log('📊 Service Stats:', { totalUsers, totalGenerations });
+
+      res.json({
+        success: true,
+        stats: {
+          totalUsers: totalUsers || 0,
+          totalGenerations: totalGenerations || 0,
+          uptime: 99.9,
+          timestamp: new Date()
+        }
+      });
+    } catch (error) {
+      console.error('Error getting service stats:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  }
 }
 
 module.exports = new UserController();

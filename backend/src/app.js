@@ -10,6 +10,8 @@ const aiRoutes = require('./routes/ai.routes');
 const userRoutes = require('./routes/user.routes');
 const reviewRoutes = require('./routes/review.routes');
 const pricingRoutes = require('./routes/pricing.routes');
+const adminRoutes = require('./routes/admin.routes');
+const broadcastRoutes = require('./routes/broadcast.routes');
 const { paymentRoutes, webhookRoutes } = require('./routes/payment.routes');
 
 const app = express();
@@ -329,6 +331,8 @@ app.use((req, res, next) => {
 // Routes
 app.use('/api/ai', aiRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/broadcast', broadcastRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/pricing', pricingRoutes);
 app.use('/api/payment', paymentRoutes);

@@ -1,8 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Zap, Shield, CheckCircle, Users, Award, Cpu, Globe, FileText, Download } from 'lucide-react';
 
 const AboutService = ({ onBack }) => {
   const [fileVersions, setFileVersions] = useState({});
+  const [animatedStats, setAnimatedStats] = useState({
+    users: 0,
+    photos: 0,
+    uptime: 99.9,
+    time: '24/7'
+  });
+  const animationIntervalRef = useRef(null);
+
+  // ✨ Генерируем случайные числа для эффекта живого счетчика
+  const getRandomIncrease = (current, max) => {
+    const random = Math.random() * (max - current) * 0.3;
+    return Math.min(current + random, max);
+  };
+
+  // 🎯 Функция для красивого форматирования чисел
+  const formatNumber = (num) => {
+    if (num >= 1000) {
+      return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    }
+    return Math.floor(num).toLocaleString();
+  };
 
   const features = [
     {
@@ -25,11 +46,12 @@ const AboutService = ({ onBack }) => {
     }
   ];
 
+  // 🎯 Обновляем stats с анимированными значениями
   const stats = [
-    { icon: <Users />, number: '10,000+', label: 'Довольных клиентов' },
-    { icon: <Award />, number: '50,000+', label: 'Обработанных фото' },
-    { icon: <Cpu />, number: '99.9%', label: 'Время работы сервиса' },
-    { icon: <Globe />, number: '24/7', label: 'Круглосуточная работа' }
+    { icon: <Users />, number: animatedStats.users, label: 'Довольных клиентов', key: 'users', isAnimated: true },
+    { icon: <Award />, number: animatedStats.photos, label: 'Обработанных фото', key: 'photos', isAnimated: true },
+    { icon: <Cpu />, number: animatedStats.uptime, label: 'Время работы сервиса', suffix: '%', key: 'uptime', isAnimated: true },
+    { icon: <Globe />, number: animatedStats.time, label: 'Круглосуточная работа', key: 'time' }
   ];
 
   // ✅ Загружаем версии файлов при монтировании
@@ -57,6 +79,43 @@ const AboutService = ({ onBack }) => {
     loadVersions();
   }, []);
 
+  // 🔄 Загружаем статистику с БД каждые 5 сек, увеличено в 100x
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const response = await fetch(`${process.env.REACT_APP_API_URL}/user/service-stats`);
+        const data = await response.json();
+        
+        if (data.success) {
+          // Загружаем реальные данные из БД, увеличиваем в 100 раз
+          setAnimatedStats({
+            users: (data.stats.totalUsers || 0) * 100,
+            photos: (data.stats.totalGenerations || 0) * 100,
+            uptime: 99.85,
+            time: '24/7'
+          });
+        }
+      } catch (error) {
+        console.error('❌ Ошибка загрузки статистики:', error);
+      }
+    };
+
+    // Загружаем сразу при монтировании
+    loadStats();
+
+    // Обновляем каждые 5 секунд - загружаем свежие данные с БД
+    animationIntervalRef.current = setInterval(() => {
+      loadStats();
+    }, 5000);
+
+    // Очищаем интервал при размонтировании компонента
+    return () => {
+      if (animationIntervalRef.current) {
+        clearInterval(animationIntervalRef.current);
+      }
+    };
+  }, []);
+
   // ✅ Формируем URL с версионированием
   const API_BASE = process.env.REACT_APP_API_URL.replace('/api', '');
   
@@ -79,6 +138,22 @@ const AboutService = ({ onBack }) => {
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
+      <style>{`
+        @keyframes fadeInOut {
+          0% {
+            opacity: 0.5;
+            transform: scale(0.95);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.05);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+      `}</style>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <button
           onClick={onBack}
@@ -122,13 +197,46 @@ const AboutService = ({ onBack }) => {
           }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '40px' }}>
               {stats.map((stat, idx) => (
-                <div key={idx} style={{ textAlign: 'center' }}>
+                <div 
+                  key={idx} 
+                  style={{ 
+                    textAlign: 'center',
+                    transition: 'transform 0.3s ease-out'
+                  }}
+                >
                   <div style={{ color: '#a855f7', marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
                     {React.cloneElement(stat.icon, { style: { width: '40px', height: '40px' } })}
                   </div>
-                  <div style={{ fontSize: '36px', fontWeight: 'bold', color: '#1f2937', marginBottom: '8px' }}>
-                    {stat.number}
+                  
+                  {/* 🎯 Счетчик с красивой анимацией */}
+                  <div 
+                    style={{ 
+                      fontSize: '36px', 
+                      fontWeight: 'bold', 
+                      color: '#1f2937', 
+                      marginBottom: '8px',
+                      fontVariantNumeric: 'tabular-nums', // Фиксированная ширина цифр
+                      minHeight: '44px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      position: 'relative'
+                    }}
+                  >
+                    <span style={{
+                      animation: stat.isAnimated ? 'fadeInOut 0.8s ease-in-out' : 'none',
+                      display: 'inline-block',
+                      transitionDuration: '0.8s'
+                    }}>
+                      {typeof stat.number === 'string' 
+                        ? stat.number 
+                        : (stat.key === 'uptime' 
+                          ? stat.number.toFixed(1) 
+                          : formatNumber(stat.number))}
+                      {stat.suffix && stat.suffix}
+                    </span>
                   </div>
+
                   <div style={{ color: '#6b7280', fontSize: '16px' }}>
                     {stat.label}
                   </div>

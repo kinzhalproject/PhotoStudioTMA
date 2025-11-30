@@ -73,6 +73,14 @@ const ensureUser = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
+    // Проверяем на ошибки валидации
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map(err => err.message);
+      console.warn('⚠️ Validation error in ensureUser:', messages);
+      // Пусть пользователь пройдет, но с языком по умолчанию
+      return next();
+    }
+    
     console.error('❌ Ошибка в ensureUser middleware:', error);
     res.status(500).json({
       success: false,

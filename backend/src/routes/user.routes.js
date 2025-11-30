@@ -4,6 +4,9 @@ const userController = require('../controllers/user.controller');
 const { telegramAuthMiddleware } = require('../middleware/telegramAuth');
 const { ensureUser, updateActivity } = require('../middleware/user.middleware');
 
+// ✅ Публичный эндпоинт (ДО middleware)
+router.get('/service-stats', userController.getServiceStats);
+
 // Применяем middleware
 router.use(telegramAuthMiddleware);
 router.use(ensureUser);
