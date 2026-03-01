@@ -1,437 +1,345 @@
-# 🎬 Живое фото AI - Telegram Mini App
+<div align="center">
 
-Telegram Mini App для создания живых фото и видео из изображений с помощью искусственного интеллекта.
+# 🎬 ЖивыеФото — AI Photo & Video Generator
 
-[![Telegram](https://img.shields.io/badge/Telegram-Mini%20App-blue?logo=telegram)](https://t.me/imgcreateaibot)
-[![Node.js](https://img.shields.io/badge/Node.js-16+-green?logo=node.js)](https://nodejs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-6.0+-green?logo=mongodb)](https://www.mongodb.com/)
-[![React](https://img.shields.io/badge/React-18+-blue?logo=react)](https://reactjs.org/)
-[![PM2](https://img.shields.io/badge/PM2-Runtime-purple?logo=pm2)](https://pm2.keymetrics.io/)
+### Telegram Mini App для генерации живых фотографий и видео с помощью нейросетей
+
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://mongodb.com)
+[![Telegram](https://img.shields.io/badge/Telegram-Mini_App-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://core.telegram.org/bots/webapps)
+[![YooKassa](https://img.shields.io/badge/YooKassa-Payments-8B5CF6?style=for-the-badge&logo=yandex&logoColor=white)](https://yookassa.ru)
+
+![separator](https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=120&section=header&text=живые%20фото&fontSize=40&fontColor=fff&animation=twinkling&fontAlignY=35)
+
+</div>
 
 ---
 
-## 📋 Описание
+## 🌟 О проекте
 
-Приложение для превращения статичных фотографий в живые видео и редактирования изображений через AI. Работает как Telegram Mini App с интеграцией GenAPI.
+**ЖивыеФото** — полноценная AI-платформа внутри Telegram. Пользователь открывает Mini App прямо в мессенджере, загружает фото, вводит промпт — и получает профессионально обработанное изображение или видео. Всё это без выхода из Telegram, с оплатой через ЮKassa и защитой от двойной генерации.
 
-**� Функции:**
-- 🎬 Генерация видео из фото (Kling Elements) — 135₽
-- 🖼️ AI редактирование изображений (Flux Kontext) — 65₽
-- 💰 Система балансов и транзакций
-- ⭐ Отзывы и рейтинги
-- � История операций
+```
+Пользователь открывает бот → Mini App → загружает фото → платит балансом → AI генерирует → получает результат
+```
 
-**🔧 Технологии:**
-- **Backend:** Express.js, MongoDB, Mongoose, Telegram Bot API
-- **Frontend:** React 18, Axios, Telegram WebApp SDK
-- **AI:** GenAPI (Kling Elements, Flux Kontext)
-- **Production:** PM2, Nginx, SSL
+---
+
+## 💡 Ключевые решения и уникальность
+
+### 🎭 Telegram Mini App — специфика и сложности
+
+Работа внутри Telegram накладывает жёсткие ограничения, которые делают разработку принципиально сложнее обычного веб-приложения:
+
+| Ограничение | Проблема | Решение |
+|---|---|---|
+| **Контекст окна** | Нет стандартных браузерных API, `window.open()` просто закрывает приложение | Используем `tg.openLink()` и `tg.openTelegramLink()` из SDK |
+| **Back Button** | Нельзя использовать `history.back()` — TG перехватывает навигацию | Компонентная навигация через state, `tg.BackButton.onClick()` |
+| **Скачивание файлов** | Стандартный `<a download>` не работает в WebView TG | Шеринг через `tg.showPopup()` + fallback на копирование ссылки |
+| **Инициализация** | `initData` и `initDataUnsafe` доступны только после `tg.ready()` | DNS prefetch + `tg.expand()` + грacija деградация |
+| **Главная кнопка** | `MainButton` перекрывает контент на iOS/Android по-разному | Динамический `padding-bottom` через `tg.viewportHeight` |
+| **Тема** | Цвет фона зависит от темы пользователя в TG | CSS переменные `--tg-theme-bg-color` + принудительный dark mode |
+| **Viewport** | На мобильных адрес-бар и клавиатура меняют высоту | `tg.onEvent('viewportChanged', ...)` для пересчёта layout |
+
+### 🛡️ Generation Guard — защита от двойной генерации
+
+Одна из главных технических задач — пользователь не должен случайно запустить две генерации одновременно или потерять деньги при перезагрузке страницы:
+
+```javascript
+// utils/generationGuard.js — единый реестр активных генераций
+const generationGuard = {
+  acquireActiveGeneration(userId, service, generationId) {
+    // Атомарно блокирует слот: один пользователь = одна генерация
+  },
+  getActiveGeneration(userId, service) {
+    // При перезагрузке восстанавливает состояние из localStorage
+  },
+  clearActiveGeneration(userId, service, withRefund) {
+    // Освобождает слот + опционально возвращает баланс
+  }
+}
+```
+
+**Логика восстановления:** При перезагрузке Mini App компонент проверяет `localStorage` → если есть активная генерация → продолжает polling статуса. Пользователь не теряет прогресс.
+
+### ⚡ Polling с экспоненциальной задержкой
+
+```javascript
+// hooks/useInterval.js — умный polling
+useInterval(() => {
+  if (!payment.activeGenerationId || ui.result || ui.loading) return;
+  apiService.checkStatus(payment.activeGenerationId)
+    .then(status => { /* обновляем UI */ });
+}, POLL_INTERVAL_MS);  // 3000ms → до завершения
+```
+
+---
+
+## 🤖 AI Модели
+
+### 🖼️ Flux Kontext
+> Генерация и редактирование изображений по тексту
+
+- Принимает: до **5 изображений** + текстовый промпт
+- Выход: профессионально отредактированное фото
+- Авто-перевод промптов RU→EN через встроенный сервис
+- Поддержка нескольких референс-изображений одновременно
+
+### 🎬 Kling Elements  
+> Анимация фотографий — создание коротких видео из фото
+
+- Принимает: фото + промпт движения
+- Выход: **MP4 видео 5–10 секунд**
+- Параметры: aspect ratio, длительность, negative prompt
+- Самый дорогой сервис — специальная защита от потери средств
+
+### 🔍 Real-ESRGAN
+> Апскейлинг и реставрация фотографий нейросетью
+
+- Масштабирование **×2, ×4**
+- Режим улучшения лиц (`face enhancement`)
+- Выбор модели: `RealESRGAN_x4plus`, `RealESRGAN_x4plus_anime_6B`
+- Синхронный режим для быстрых запросов
+
+---
+
+## 💳 Платёжная система
+
+```
+Пользователь выбирает пакет → YooKassa создаёт платёж → редирект в банк
+→ Webhook на бэкенд → пополнение баланса → Telegram уведомление
+```
+
+### Особенности реализации
+
+- **Polling платежа** — 10-минутный таймер с проверкой каждые 15 секунд
+- **Восстановление платежа** — при перезагрузке приложения незавершённый платёж восстанавливается
+- **История транзакций** — полная история пополнений и списаний
+- **Пакеты из БД** — администратор управляет ценами через MongoDB без деплоя
+
+```javascript
+// Webhook YooKassa → автоматическое зачисление баланса
+router.post('/webhook', async (req, res) => {
+  const { event, object } = req.body;
+  if (event === 'payment.succeeded') {
+    await User.findByIdAndUpdate(userId, { $inc: { balance: credits } });
+    await bot.sendMessage(telegramId, `✅ Баланс пополнен на ${credits} кредитов`);
+  }
+});
+```
 
 ---
 
 ## 🏗️ Архитектура
 
 ```
-tg-miniapp/
-├── backend/              # Express API сервер
-│   ├── src/
-│   │   ├── routes/       # API маршруты
-│   │   ├── controllers/  # Бизнес-логика
-│   │   ├── models/       # MongoDB модели
-│   │   ├── middleware/   # Telegram auth, upload
-│   │   ├── services/     # GenAPI интеграция
-│   │   ├── config/       # Конфигурация
-│   │   ├── app.js        # Express приложение
-│   │   └── telegram-bot.js  # Telegram Bot
-│   ├── server.js         # Точка входа
-│   ├── ecosystem.config.js  # PM2 конфигурация
-│   └── test-bot.js       # Тест бота
-│
-├── frontend/             # React приложение
-│   ├── src/
-│   │   ├── components/   # React компоненты
-│   │   ├── services/     # API клиенты
-│   │   ├── App.jsx       # Главный компонент
-│   │   └── index.js      # Точка входа
-│   ├── build/            # Production build
-│   └── public/           # Статика
-│
-└── README.md            # Эта документация
+┌─────────────────────────────────────────────────────┐
+│                   TELEGRAM                          │
+│  ┌──────────────┐    ┌────────────────────────┐    │
+│  │  Telegram    │    │    Mini App (React)     │    │
+│  │     Bot      │◄──►│  ┌──────────────────┐  │    │
+│  │  /start →    │    │  │  ModelSelector   │  │    │
+│  │  открывает   │    │  │  FluxKontext     │  │    │
+│  │  Mini App    │    │  │  KlingElements   │  │    │
+│  └──────────────┘    │  │  RealESRGAN      │  │    │
+│                      │  │  Balance         │  │    │
+│                      │  │  Reviews         │  │    │
+│                      │  │  AdminStats      │  │    │
+│                      │  └──────────────────┘  │    │
+│                      └────────────────────────┘    │
+└─────────────────────────────────────────────────────┘
+              │ REST API + File Upload │
+              ▼
+┌─────────────────────────────────────────────────────┐
+│              BACKEND (Node.js + Express)            │
+│  ┌────────────┐  ┌────────────┐  ┌──────────────┐  │
+│  │ generation │  │  yookassa  │  │   telegram   │  │
+│  │  service   │  │  service   │  │   service    │  │
+│  └────────────┘  └────────────┘  └──────────────┘  │
+│  ┌────────────┐  ┌────────────┐  ┌──────────────┐  │
+│  │   genapi   │  │  pricing   │  │  broadcast   │  │
+│  │  service   │  │  service   │  │  service     │  │
+│  └────────────┘  └────────────┘  └──────────────┘  │
+└─────────────────────────────────────────────────────┘
+              │              │
+     ┌────────┘              └────────┐
+     ▼                               ▼
+┌─────────┐                   ┌────────────┐
+│ MongoDB │                   │  GenAPI.ru │
+│  Atlas  │                   │  (AI APIs) │
+│ Users   │                   │ FluxKontext│
+│ Gener.  │                   │ KlingElems │
+│ Reviews │                   │ RealESRGAN │
+│ Transact│                   └────────────┘
+└─────────┘
 ```
 
 ---
 
-## 🚀 Быстрый старт
+## 📁 Структура проекта
 
-### Требования
-- Node.js 16+
-- MongoDB 6.0+
-- npm или yarn
-- PM2 (для production)
+```
+ZhivotPhotoBotTMA/
+├── 📂 backend/
+│   ├── src/
+│   │   ├── app.js                 # Express приложение
+│   │   ├── telegram-bot.js        # Бот + DNS fix для production
+│   │   ├── config/
+│   │   │   └── database.js        # MongoDB connection
+│   │   ├── controllers/
+│   │   │   ├── generation.controller.js   # Запуск генераций
+│   │   │   ├── payment.controller.js      # YooKassa webhook
+│   │   │   └── user.controller.js         # Регистрация TG пользователей
+│   │   ├── models/
+│   │   │   ├── User.js            # Баланс, telegramId, роль
+│   │   │   ├── Generation.js      # История генераций
+│   │   │   ├── Transaction.js     # Финансовые транзакции
+│   │   │   └── Review.js          # Отзывы пользователей
+│   │   ├── services/
+│   │   │   ├── genapi.service.js  # Клиент GenAPI (ESRGAN, Kling, Flux)
+│   │   │   ├── generation.service.js  # Оркестрация генераций
+│   │   │   ├── yookassa.service.js    # Платёжный шлюз
+│   │   │   ├── pricing.service.js     # Динамические цены из БД
+│   │   │   ├── broadcast.service.js   # Рассылка всем пользователям
+│   │   │   └── telegram.service.js    # Отправка TG уведомлений
+│   │   └── routes/
+│   │       ├── generation.routes.js
+│   │       ├── payment.routes.js
+│   │       ├── user.routes.js
+│   │       └── admin.routes.js
+│   └── ecosystem.config.js        # PM2 production config
+│
+└── 📂 frontend/
+    └── src/
+        ├── App.jsx                 # Роутер + TG инициализация + промо-баннер
+        ├── components/
+        │   ├── ModelSelector.jsx   # Главный экран выбора модели
+        │   ├── FluxKontext.jsx     # Редактирование фото
+        │   ├── KlingElements.jsx   # Генерация видео
+        │   ├── RealESRGAN.jsx      # Апскейлинг
+        │   ├── Balance.jsx         # Кошелёк + история платежей
+        │   ├── Reviews.jsx         # Отзывы с CRUD
+        │   ├── PersonalOrder.jsx   # Ручные заказы
+        │   ├── Support.jsx         # Поддержка
+        │   ├── AdminStats.jsx      # Админ-панель
+        │   └── BroadcastPanel.jsx  # Рассылка сообщений
+        ├── hooks/
+        │   └── useInterval.js      # Умный polling хук
+        ├── services/
+        │   └── api.service.js      # Единый HTTP клиент
+        └── utils/
+            └── generationGuard.js  # Защита от двойной генерации 🛡️
+```
+
+---
+
+## 🚀 Технологический стек
+
+### Frontend
+| Технология | Применение |
+|---|---|
+| **React 19** | UI с хуками, без class-компонентов |
+| **Telegram WebApp SDK** | Нативные TG кнопки, темы, навигация |
+| **Lucide React** | Иконки |
+| **CSS-in-JS** | Inline styles для максимальной совместимости с TG WebView |
+
+### Backend
+| Технология | Применение |
+|---|---|
+| **Node.js + Express** | REST API сервер |
+| **MongoDB + Mongoose** | Хранение пользователей, генераций, транзакций |
+| **node-telegram-bot-api** | Telegram Bot + webhook |
+| **Multer** | Загрузка файлов от пользователей |
+| **PM2** | Process manager на production |
+| **YooKassa SDK** | Приём платежей |
+| **Axios** | HTTP клиент для GenAPI |
+
+### AI / Внешние API
+| Сервис | Что делает |
+|---|---|
+| **GenAPI.ru** | Роутинг к AI моделям |
+| **Flux Kontext** | Редактирование изображений по тексту |
+| **Kling v1.6** | Анимация фото → MP4 видео |
+| **Real-ESRGAN** | Нейросетевой апскейлинг |
+
+---
+
+## 🔒 Безопасность
+
+- **initData верификация** — каждый запрос к API проверяет подпись Telegram `initData` через HMAC-SHA256
+- **Rate limiting** — защита от брутфорса на платёжных эндпоинтах  
+- **Generation Guard** — атомарная блокировка генераций на уровне клиента
+- **Webhook signature** — проверка подписи YooKassa на каждый платёж
+- **File cleanup** — загруженные файлы удаляются сразу после отправки в GenAPI
+
+---
+
+## 📊 Админ-панель
+
+Доступна пользователям с ролью `admin` прямо внутри Mini App:
+
+- 📈 **Статистика** — DAU, новые пользователи, выручка, кол-во генераций
+- 📣 **Broadcast** — отправить сообщение всем пользователям бота
+- 💰 **Управление ценами** — изменить стоимость генераций без деплоя
+- 👤 **Пользователи** — поиск, просмотр баланса и истории
+
+---
+
+## 🎬 Промо-баннер
+
+При первом открытии показывается анимированный промо-баннер с:
+- ⏱️ Таймер обратного отсчёта до конца акции
+- 💫 Floating орбы (CSS анимации)
+- 🏷️ Бейдж скидки −50%
+- 📊 Live-статистика (кол-во пользователей, генераций)
+
+---
+
+## ⚙️ Запуск локально
 
 ```bash
-
-**Backend** (`backend/.env`):# Вариант 1: через npm
-
-```envnpm run start:telegram
-
-APP_MODE=standalone
-
-GENAPI_KEY=your_genapi_key_here# Вариант 2: через bat файл
-
-VSEGPT_KEY=your_vsegpt_key_herestart-telegram.bat
-
-PORT=5000
-
-CORS_ORIGIN=http://localhost:3000# Вариант 3: напрямую
-
-NODE_ENV=developmentnode start-all.js telegram
-
-``````
-
-
-
-**Frontend** (`frontend/.env`):**Важно:** Для Telegram режима необходимо:
-
-```env1. Создать бота через @BotFather
-
-REACT_APP_MODE=standalone2. Добавить токен в `backend/.env`:
-
-REACT_APP_API_URL=http://localhost:5000   ```
-
-```   TELEGRAM_BOT_TOKEN=your_bot_token_here
-
-   ```
-
-### 3. Запуск3. Изменить `APP_MODE=telegram` в `.env` файлах
-
-
-
-```bash## ⚙️ Конфигурация
-
-# Запустить в standalone режиме
-
-npm start### Backend (.env)
-
-
-
-# Или для Telegram режима```env
-
-npm run start:telegramPORT=5000
-
-```GENAPI_KEY=your_genapi_key
-
-VSEGPT_KEY=your_vsegpt_key
-
-Откройте http://localhost:3000NODE_ENV=development
-
-
-
----# Режим работы
-
-APP_MODE=standalone  # или telegram
-
-## 📖 Документация
-
-# Только для Telegram режима
-
-📚 **[Полное руководство](COMPLETE_GUIDE.md)** - установка, настройка, использование, решение проблемTELEGRAM_BOT_TOKEN=your_bot_token
-
-MINI_APP_URL=http://localhost:3000
-
-### Основные разделы:```
-
-
-
-- [Требования и установка](COMPLETE_GUIDE.md#требования)### Frontend (.env)
-
-- [Настройка API ключей](COMPLETE_GUIDE.md#настройка)
-
-- [Запуск проекта](COMPLETE_GUIDE.md#запуск)```env
-
-- [Использование моделей](COMPLETE_GUIDE.md#api-модели)REACT_APP_API_URL=http://localhost:5000
-
-- [Решение проблем](COMPLETE_GUIDE.md#решение-проблем)REACT_APP_TELEGRAM_BOT_NAME=your_bot_name
-
-- [FAQ](COMPLETE_GUIDE.md#faq)
-
-# Режим работы
-
----REACT_APP_MODE=standalone  # или telegram
-
-```
-
-## 🏗️ Структура проекта
-
-## 🔧 Разработка
-
-```
-
-tg-miniapp/### Запуск отдельно
-
-├── backend/                 # Node.js + Express сервер
-
-│   ├── src/```bash
-
-│   │   ├── config/         # Конфигурация# Только backend
-
-│   │   ├── controllers/    # API контроллерыnpm run backend
-
-│   │   ├── middleware/     # Middleware (upload)
-
-│   │   ├── routes/         # API роуты# Только frontend
-
-│   │   ├── services/       # GenAPI, VseGPT сервисыnpm run frontend
-
-│   │   ├── app.js```
-
-│   │   └── telegram-bot.js
-
-│   ├── uploads/            # Временные файлы### Структура проекта
-
-│   ├── .env.example
-
-│   └── package.json```
-
-│tg-miniapp/
-
-├── frontend/               # React 19 приложение├── backend/              # Express API сервер
-
-│   ├── src/│   ├── src/
-
-│   │   ├── components/    # React компоненты моделей│   │   ├── controllers/  # AI контроллеры
-
-│   │   ├── services/      # API клиент│   │   ├── services/     # GenAPI и VseGPT сервисы
-
-│   │   ├── App.jsx│   │   ├── routes/       # API маршруты
-
-│   │   └── index.js│   │   └── middleware/   # Multer загрузка
-
-│   ├── .env.example│   └── .env
-
-│   └── package.json├── frontend/            # React приложение
-
-││   ├── src/
-
-├── start-all.js           # Launcher скрипт│   │   ├── components/  # UI компоненты
-
-├── COMPLETE_GUIDE.md      # Полная документация│   │   └── services/    # API клиент
-
-└── README.md              # Этот файл│   └── .env
-
-```└── start-all.js        # Главный запускающий скрипт
-
-```
-
----
-
-## 📝 API Endpoints
-
-## 🔑 API ключи
-
-- `POST /api/ai/real-esrgan` - Улучшение качества изображений
-
-Для работы приложения необходимы API ключи:- `POST /api/ai/kling-elements` - Генерация видео
-
-- `POST /api/ai/photo-restoration` - Восстановление фотографий
-
-1. **GenAPI** (Kling, Real ESRGAN, Flux Kontext)- `GET /api/ai/status/:requestId` - Проверка статуса задачи
-
-   - Регистрация: https://gen-api.ru/- `GET /health` - Health check
-
-   - Минимальный баланс: 100₽- `GET /api/info` - Информация о приложении
-
-
-
-2. **VseGPT** (Photo Restoration)## 🎨 Технологии
-
-   - Регистрация: https://vsegpt.ru/
-
-   - Получите API ключ в личном кабинете**Frontend:**
-
-- React 19
-
-3. **Telegram Bot Token** (только для Telegram режима)- Telegram Web App SDK (для Telegram режима)
-
-   - Создайте бота: [@BotFather](https://t.me/BotFather)- Axios
-
-
-
----**Backend:**
-
-- Node.js
-
-## 💰 Стоимость генерации- Express 5
-
-- Multer (загрузка файлов)
-
-| Модель | Стоимость | Время |- GenAPI (Real ESRGAN, Kling Elements)
-
-|--------|-----------|-------|- VseGPT (Photo Restoration)
-
-| Kling Elements Standard | 45₽ | 2-5 мин |
-
-| Kling Elements Pro | 95₽ | 2-5 мин |## 📱 Telegram Mini App
-
-| Kling v2.1 Standard | ~45₽ | 2-5 мин |
-
-| Kling v2.1 Pro | ~95₽ | 2-5 мин |Для использования в Telegram:
-
-| Real ESRGAN | ~2₽ | 5-15 сек |
-
-| Flux Kontext | Зависит от параметров | 30-60 сек |1. Создайте бота через @BotFather
-
-| Photo Restoration | VseGPT тарифы | 10-30 сек |2. Получите токен
-
-3. Добавьте токен в `.env`
-
----4. Запустите в Telegram режиме
-
-5. Откройте бота и используйте команду `/start`
-
-## ⚠️ Важные замечания
-
-## 🔐 Безопасность
-
-### Kling v2.1 Duration:
-
-⚠️ **GenAPI Kling v2.1 поддерживает только 5 или 10 секунд!**- Ограничение размера файлов: 10MB
-
-- Поддерживаемые форматы: JPG, PNG, WEBP
-
-Не пытайтесь использовать другие значения (1, 2, 3, 7, 8, 9) - API вернёт ошибку валидации.- CORS настроен для локальной разработки
-
-
-
-### Загрузка файлов:## 📄 Лицензия
-
-- Максимальный размер: **10 MB**
-
-- Поддерживаемые форматы: **JPEG, PNG, WebP**ISC
-
-- Kling Elements: до 5 изображений
-
-- Flux Kontext: до 5 изображений## 🤝 Поддержка
-
-- Остальные модели: 1 изображение
-
-Если возникли вопросы или проблемы, создайте Issue в репозитории.
-
----
-
-## 🛠️ Технологии
-
-**Backend:**
-- Node.js 18+
-- Express 5
-- Multer (загрузка файлов)
-- Axios (HTTP клиент)
-- Node-Telegram-Bot-API
-
-**Frontend:**
-- React 19
-- Axios
-- CSS3 (современный UI)
-
-**APIs:**
-- GenAPI (Kling, ESRGAN, Flux)
-- VseGPT (Photo Restoration)
-- Telegram Bot API
-
----
-
-## 🐛 Решение проблем
-
-### "Cannot find module"
-```bash
-rm -rf node_modules backend/node_modules frontend/node_modules
+# Backend
+cd backend
+cp .env.example .env   # заполнить TELEGRAM_BOT_TOKEN, MONGODB_URI, YOOKASSA_*
 npm install
+npm run dev
+
+# Frontend
+cd frontend
+npm install
+npm start              # → http://localhost:3000
 ```
 
-### "Port already in use"
-```bash
-# Windows
-netstat -ano | findstr :3000
-taskkill /PID <PID> /F
+### Переменные окружения (backend)
 
-# Linux/Mac
-lsof -ti:3000 | xargs kill -9
+```env
+TELEGRAM_BOT_TOKEN=     # токен от @BotFather
+MONGODB_URI=            # MongoDB Atlas connection string
+YOOKASSA_SHOP_ID=       # ID магазина в ЮKassa
+YOOKASSA_SECRET_KEY=    # секретный ключ ЮKassa
+GENAPI_KEY=             # ключ GenAPI.ru
+MINI_APP_URL=           # URL задеплоенного фронтенда
+JWT_SECRET=             # секрет для подписи токенов
 ```
 
-### "Invalid API key"
-- Проверьте `.env` файлы
-- Убедитесь что ключ без пробелов
-- Проверьте баланс на сайте провайдера
-
-📚 Больше решений в [COMPLETE_GUIDE.md](COMPLETE_GUIDE.md#решение-проблем)
-
 ---
 
-## 📝 Режимы работы
+## 🌐 Деплой
 
-### Standalone (веб-сайт)
-```bash
-npm start
 ```
-Обычный веб-сайт для разработки и тестирования
-
-### Telegram Mini App
-```bash
-npm run start:telegram
+Frontend → Netlify  (Base: frontend/, Build: npm run build, Publish: build/)
+Backend  → VPS/Railway с PM2 (ecosystem.config.js)
+DB       → MongoDB Atlas
+Bot      → Webhook через ngrok (dev) / домен (prod)
 ```
-Интеграция с Telegram ботом
-
----
-
-## 🤝 Участие в разработке
-
-1. Fork репозитория
-2. Создайте feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit изменения (`git commit -m 'Add some AmazingFeature'`)
-4. Push в branch (`git push origin feature/AmazingFeature`)
-5. Откройте Pull Request
-
----
-
-## 📄 Лицензия
-
-Этот проект распространяется под лицензией MIT. Смотрите файл `LICENSE` для деталей.
-
----
-
-## 📞 Поддержка
-
-- 📖 [Полная документация](COMPLETE_GUIDE.md)
-- 🐛 [Создать Issue](https://github.com/your-username/tg-miniapp/issues)
-- 💬 [Discussions](https://github.com/your-username/tg-miniapp/discussions)
-
----
-
-## 🌟 Roadmap
-
-- [ ] Добавить больше AI моделей
-- [ ] Поддержка batch обработки
-- [ ] История генераций
-- [ ] Улучшенный UI/UX
-- [ ] Мобильная оптимизация
-- [ ] Система уведомлений
-- [ ] Интеграция с другими мессенджерами
-
----
-
-## 🙏 Благодарности
-
-- [GenAPI](https://gen-api.ru/) - AI модели
-- [VseGPT](https://vsegpt.ru/) - Photo Restoration
-- [Telegram](https://telegram.org/) - Платформа Mini Apps
-- [React](https://react.dev/) - UI фреймворк
 
 ---
 
 <div align="center">
 
-**Сделано с ❤️ для AI энтузиастов**
+![footer](https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=100&section=footer&animation=twinkling)
 
-[⭐ Star на GitHub](https://github.com/your-username/tg-miniapp) | [🐛 Сообщить об ошибке](https://github.com/your-username/tg-miniapp/issues) | [💡 Предложить идею](https://github.com/your-username/tg-miniapp/discussions)
+**Made with 🤖 AI × 💜 для Telegram**
 
 </div>

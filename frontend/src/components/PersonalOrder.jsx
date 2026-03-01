@@ -1,78 +1,35 @@
 import React from 'react';
-import { ArrowLeft, MessageSquare,Cake,  Mail, Phone, Clock } from 'lucide-react';
+import { ArrowLeft, Cake } from 'lucide-react';
+
+const BG = '#080b14';
+const CARD = 'rgba(255,255,255,0.05)';
+const BORDER = '1px solid rgba(255,255,255,0.08)';
+const TEXT = '#f1f5f9';
+const MUTED = 'rgba(255,255,255,0.45)';
 
 const PersonalOrder = ({ onBack }) => {
     return (
-        <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
-            <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-                <button
-                    onClick={onBack}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        backgroundColor: 'white',
-                        border: '2px solid #e5e7eb',
-                        borderRadius: '12px',
-                        padding: '12px 24px',
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        color: '#374151',
-                        cursor: 'pointer',
-                        transition: 'all 0.3s',
-                        marginBottom: '32px'
-                    }}
-                    onMouseEnter={(e) => {
-                        e.target.style.backgroundColor = '#f9fafb';
-                        e.target.style.borderColor = '#d1d5db';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.target.style.backgroundColor = 'white';
-                        e.target.style.borderColor = '#e5e7eb';
-                    }}
-                >
-                    <ArrowLeft style={{ width: '20px', height: '20px' }} />
+        <div style={{ minHeight: '100vh', background: BG, padding: '20px' }}>
+            <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+                <button onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: CARD, border: BORDER, borderRadius: '12px', padding: '10px 20px', fontSize: '15px', fontWeight: '600', color: TEXT, cursor: 'pointer', marginBottom: '32px' }}>
+                    <ArrowLeft style={{ width: '18px', height: '18px' }} />
                     Назад
                 </button>
 
+                <div style={{ background: CARD, border: BORDER, borderRadius: '20px', padding: '48px 32px', textAlign: 'center', marginBottom: '32px' }}>
+                    <Cake style={{ width: '64px', height: '64px', color: '#f472b6', margin: '0 auto 24px', strokeWidth: 1.5 }} />
 
-
-                <div style={{
-                    backgroundColor: 'white',
-                    borderRadius: '20px',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                    padding: '60px',
-                    textAlign: 'center',
-                    marginBottom: '40px'
-                }}>
-                    <Cake style={{
-                        width: '80px',
-                        height: '80px',
-                        color: '#ff6b9d',
-                        margin: '0 auto 32px',
-                        strokeWidth: 1.5
-                    }} />
-
-                    <h3 style={{
-                        fontSize: '28px',
-                        fontWeight: 'bold',
-                        color: '#1f2937',
-                        marginBottom: '16px'
-                    }}>
+                    <h3 style={{ fontSize: '24px', fontWeight: '800', color: TEXT, marginBottom: '12px' }}>
                         Сделаем уникальное поздравление
                     </h3>
 
-                    <p style={{
-                        color: '#6b7280',
-                        marginBottom: '40px',
-                        fontSize: '18px',
-                        lineHeight: '1.6'
-                    }}>
-                         Вы только отправляете фото и пожелания, мы делаем остальное
+                    <p style={{ color: MUTED, marginBottom: '32px', fontSize: '16px', lineHeight: '1.7' }}>
+                        Вы только отправляете фото и пожелания — мы делаем остальное
                     </p>
 
+                    {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
                     <a
-                        href={'https://t.me/Zhivoe_photo_help'}
+                        href="#"
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{
@@ -87,20 +44,21 @@ const PersonalOrder = ({ onBack }) => {
                             transition: 'all 0.3s',
                             boxShadow: '0 8px 24px rgba(0,136,204,0.3)'
                         }}
-                        onMouseEnter={(e) => {
-                            e.target.style.transform = 'translateY(-3px)';
-                            e.target.style.boxShadow = '0 12px 32px rgba(0,136,204,0.4)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.target.style.transform = 'translateY(0)';
-                            e.target.style.boxShadow = '0 8px 24px rgba(0,136,204,0.3)';
-                        }}
+                        onMouseEnter={(e) => { e.target.style.opacity = '0.85'; e.target.style.transform = 'translateY(-2px)'; }}
+                        onMouseLeave={(e) => { e.target.style.opacity = '1'; e.target.style.transform = 'translateY(0)'; }}
                     >
-                        заказать
+                        Заказать поздравление
                     </a>
+
+                    <div style={{ marginTop: '32px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,180px),1fr))', gap: '12px' }}>
+                        {[['🎬', 'Видео за 24 часа'], ['🎨', 'Уникальный стиль'], ['💌', 'Персональный текст']].map(([icon, label]) => (
+                            <div key={label} style={{ background: 'rgba(255,255,255,0.04)', border: BORDER, borderRadius: '12px', padding: '14px', fontSize: '13px', color: MUTED }}>
+                                <div style={{ fontSize: '24px', marginBottom: '6px' }}>{icon}</div>
+                                {label}
+                            </div>
+                        ))}
+                    </div>
                 </div>
-
-
             </div>
         </div>
     );

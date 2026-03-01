@@ -229,7 +229,7 @@ async function safeStartKlingElements(apiService, files, prompt, options) {
   return safeStartGeneration(apiService, 'kling-elements', () => apiService.klingElements(files, prompt, options));
 }
 
-export default {
+const generationGuard = {
   getClientUserId,
   getActiveGeneration,
   acquireActiveGeneration,
@@ -239,3 +239,6 @@ export default {
   safeStartFluxKontext,
   safeStartKlingElements,
 };
+
+// eslint-disable-next-line import/no-anonymous-default-export
+export default generationGuard;

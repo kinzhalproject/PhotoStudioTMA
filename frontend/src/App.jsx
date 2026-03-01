@@ -3,25 +3,16 @@ import ModelSelector from './components/ModelSelector';
 import KlingElements from './components/KlingElements';
 import RealESRGAN from './components/RealESRGAN';
 import FluxKontext from './components/FluxKontext';
-import HowItWorks from './components/HowItWorks';
 import AdminStats from './components/AdminStats';
 import BroadcastPanel from './components/BroadcastPanel';
 import apiService from './services/api.service';
 
 import Balance from './components/Balance';
 import Reviews from './components/Reviews';
-import AboutService from './components/AboutService';
 import Support from './components/Support';
 import PersonalOrder from './components/PersonalOrder';
 import { Camera } from 'lucide-react';
 import './App.css';
-import headerVideo from './content/appHeaderVideo.mp4';
-
-const CONFIG = {
-  VIDEO_TIMEOUT: 6000, // 6 сек
-  MAX_CANVAS_WIDTH: 1920,
-  MAX_CANVAS_HEIGHT: 1080
-};
 
 
 function App() {
@@ -32,13 +23,31 @@ function App() {
   const [loadingBalance, setLoadingBalance] = useState(true);
 
 
-  const [videoLoaded, setVideoLoaded] = useState(false);
-  const [videoError, setVideoError] = useState(false);
+  const [promoTimeLeft, setPromoTimeLeft] = useState(0);
 
-  const canvasRef = useRef(null);
-  const videoRef = useRef(null);
+  // eslint-disable-next-line no-unused-vars
   const isMountedRef = useRef(true);
-  const videoTimeoutRef = useRef(null);
+
+  const formatPromoCountdown = (secs) => {
+    const d = Math.floor(secs / 86400);
+    const h = Math.floor((secs % 86400) / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (d > 0) return `${d}д ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  };
+  // Промо-таймер
+  useEffect(() => {
+    const promoEnd = new Date('2026-03-15T23:59:59').getTime();
+    const tick = () => {
+      const remaining = Math.max(0, Math.floor((promoEnd - Date.now()) / 1000));
+      setPromoTimeLeft(remaining);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
   // Загрузка баланса при монтировании компонента
   useEffect(() => {
     let isMounted = true;
@@ -167,122 +176,7 @@ function App() {
   //   }
   // }, [selectedModel]);
 
-  // Оптимизированная загрузка видео
-  useEffect(() => {
-    if (selectedModel || !videoRef.current) return;
 
-    const video = videoRef.current;
-    let isProcessing = true;
-
-    // Очистка таймаута
-    if (videoTimeoutRef.current) {
-      clearTimeout(videoTimeoutRef.current);
-    }
-
-    // Сброс состояния
-    if (isMountedRef.current) {
-      setVideoLoaded(false);
-      setVideoError(false);
-    }
-
-    // Паузируем видео и сбрасываем
-    video.pause();
-    video.currentTime = 0;
-
-    // Таймаут для видео
-    videoTimeoutRef.current = setTimeout(() => {
-      if (isProcessing && isMountedRef.current) {
-        console.warn('Video loading timeout - showing canvas');
-        video.style.display = 'none';
-        if (canvasRef.current) {
-          canvasRef.current.style.display = 'block';
-          if (isMountedRef.current) {
-            setVideoLoaded(true);
-          }
-        }
-      }
-    }, CONFIG.VIDEO_TIMEOUT);
-
-    const handleCanPlay = () => {
-      if (!isProcessing || !isMountedRef.current) return;
-
-      console.log('Video is ready to play');
-      isProcessing = false;
-
-      if (videoTimeoutRef.current) {
-        clearTimeout(videoTimeoutRef.current);
-      }
-
-      video.play().catch(err => {
-        console.log('Autoplay prevented:', err);
-        // Попробуем показать canvas
-        if (isMountedRef.current && canvasRef.current) {
-          video.style.display = 'none';
-          canvasRef.current.style.display = 'block';
-          setVideoLoaded(true);
-        }
-      });
-    };
-
-    const handleEnded = () => {
-      if (!isProcessing && isMountedRef.current && canvasRef.current) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-
-        const width = Math.min(video.videoWidth || 640, CONFIG.MAX_CANVAS_WIDTH);
-        const height = Math.min(video.videoHeight || 480, CONFIG.MAX_CANVAS_HEIGHT);
-
-        if (width > 0 && height > 0) {
-          canvas.width = width;
-          canvas.height = height;
-          ctx.drawImage(video, 0, 0, width, height);
-
-          video.style.display = 'none';
-          canvas.style.display = 'block';
-
-          if (isMountedRef.current) {
-            setVideoLoaded(true);
-          }
-        }
-      }
-    };
-
-    const handleError = (e) => {
-      console.error('Video loading error:', e);
-      isProcessing = false;
-      if (videoTimeoutRef.current) {
-        clearTimeout(videoTimeoutRef.current);
-      }
-      if (isMountedRef.current) {
-        setVideoError(true);
-        setVideoLoaded(true);
-      }
-    };
-
-    // Используем canplay для быстрого отклика
-    video.addEventListener('canplay', handleCanPlay);
-    video.addEventListener('ended', handleEnded);
-    video.addEventListener('error', handleError);
-
-    // Если видео уже готово
-    if (video.readyState >= 3) {
-      handleCanPlay();
-    } else {
-      // Иначе попробуем загрузить
-      video.load();
-    }
-
-    return () => {
-      isProcessing = false;
-      video.removeEventListener('canplay', handleCanPlay);
-      video.removeEventListener('ended', handleEnded);
-      video.removeEventListener('error', handleError);
-
-      if (videoTimeoutRef.current) {
-        clearTimeout(videoTimeoutRef.current);
-      }
-    };
-  }, [selectedModel]);
 
   const handleModelSelect = (model) => {
     setSelectedModel(model);
@@ -307,14 +201,12 @@ function App() {
         return <PersonalOrder onBack={handleBack}  />;
       case 'flux':
         return <FluxKontext onBack={handleBack} tg={tg} onBalanceUpdate={refreshBalance} />;
-      case 'howItWorks':
-        return <HowItWorks onBack={handleBack} />;
+     
       case 'balance':
         return <Balance onBack={handleBack} balance={balance} onBalanceUpdate={refreshBalance} />;
       case 'reviews':
         return <Reviews onBack={handleBack} />;
-      case 'about':
-        return <AboutService onBack={handleBack} />;
+    
       case 'support':
         return <Support onBack={handleBack} />;
       case 'admin':
@@ -327,135 +219,147 @@ function App() {
   };
 
   return (
-      <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)' }}>
-        {!selectedModel && (
-            <div style={{
-              height: '300px',
-              display: 'flex',
-              zIndex: 2,
-              alignItems: 'center',
-              justifyContent: 'center',
-              position: 'relative',
-              overflow: 'hidden',
-              backgroundColor: '#000'
-            }}>
-              {/*<video*/}
-              {/*  ref={videoRef}*/}
-              {/*  src="/content/appHeaderVideo.mp4"*/}
-              {/*  muted*/}
-              {/*  playsInline*/}
-              {/*  preload="auto"*/}
-              {/*  style={{*/}
-              {/*    width: '100%',*/}
-              {/*    height: '100%',*/}
-              {/*    objectFit: 'cover',*/}
-              {/*    display: videoLoaded ? 'none' : 'block'*/}
-              {/*  }}*/}
-              {/*/>*/}
-              {!videoError ? (
-                  <video
-                      ref={videoRef}
-                      src={headerVideo}
-                      muted
-                      playsInline
-                      preload="auto"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        display: videoLoaded ? 'none' : 'block'
-                      }}
-                      onError={(e) => {
-                        console.error('Video error event:', e);
-                        setVideoError(true);
-                        setVideoLoaded(true);
-                      }}
-                  />
-              ) : null}
+      <div style={{ minHeight: '100vh', background: 'linear-gradient(180deg, #080b14 0%, #0d0f1e 100%)' }}>
+        {/* CSS animations */}
+        <style>{`
+          @keyframes promoOrb1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,20px) scale(1.1)} }
+          @keyframes promoOrb2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-20px,-15px) scale(1.08)} }
+          @keyframes promoPulse { 0%,100%{box-shadow:0 0 16px rgba(168,85,247,0.25)} 50%{box-shadow:0 0 32px rgba(168,85,247,0.5)} }
+          @keyframes promoShimmer { 0%{background-position:-200% center} 100%{background-position:200% center} }
+        `}</style>
 
-              <canvas
-                  ref={canvasRef}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    display: videoLoaded ? 'block' : 'none'
-                  }}
-              />
-              <div style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: '120px',
-                background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)',
-                zIndex: 0
-              }} />
-              <div style={{
-                position: 'absolute',
-                bottom: '20px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                whiteSpace: 'nowrap',
-                color: 'white',
-                textShadow: '2px 2px 6px rgba(0,0,0,0.8)',
-                zIndex: 1,
-                maxWidth: '90vw',
-                padding: '0 10px',
-                boxSizing: 'border-box'
-              }}>
-                <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 8px 0' }}>
-                  📸 Оживи фото!
-                </h2>
-                <p style={{ fontSize: '16px', margin: 0, opacity: 0.9, textAlign: 'center' }}>
-                  Сохрани драгоценные моменты по-новому!
-                </p>
+        {/* PROMO BANNER */}
+        {!selectedModel && (
+          <div style={{ height: '280px', position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #04060f 0%, #080b14 40%, #0a0816 100%)' }}>
+            {/* Animated glow orbs */}
+            <div style={{ position: 'absolute', width: '340px', height: '340px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(168,85,247,0.28) 0%, transparent 70%)', top: '-110px', left: '-90px', animation: 'promoOrb1 7s ease-in-out infinite' }} />
+            <div style={{ position: 'absolute', width: '240px', height: '240px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(236,72,153,0.22) 0%, transparent 70%)', bottom: '-70px', right: '-50px', animation: 'promoOrb2 9s ease-in-out infinite' }} />
+            <div style={{ position: 'absolute', width: '180px', height: '180px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(6,182,212,0.12) 0%, transparent 70%)', top: '20px', right: '20%', animation: 'promoOrb2 11s ease-in-out infinite reverse' }} />
+
+            {/* Content */}
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', zIndex: 2, padding: '20px', textAlign: 'center' }}>
+
+              {/* Promo badge */}
+              <div style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(236,72,153,0.12))', border: '1px solid rgba(168,85,247,0.5)', borderRadius: '20px', padding: '6px 18px', fontSize: '12px', fontWeight: '800', color: '#e879f9', letterSpacing: '0.08em', textTransform: 'uppercase', animation: 'promoPulse 2.5s ease-in-out infinite', cursor: 'default' }}>
+                🎁 &minus;50% на первый заказ
+              </div>
+
+              {/* Title */}
+              <h2 style={{ fontSize: '26px', fontWeight: '800', margin: '4px 0 0', background: 'linear-gradient(135deg, #e9d5ff 0%, #f5d0fe 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', letterSpacing: '-0.5px' }}>
+                📸 AI Фото-студия
+              </h2>
+              <p style={{ fontSize: '13px', margin: 0, color: 'rgba(200,180,240,0.7)', fontWeight: '500' }}>
+                Оживляем воспоминания с помощью искусственного интеллекта
+              </p>
+
+              {/* Countdown */}
+              {promoTimeLeft > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '11px', color: 'rgba(255,255,255,0.45)' }}>
+                  <span>⏳ Предложение истекает:</span>
+                  <span style={{ fontWeight: '800', color: '#c4b5fd', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.04em' }}>
+                    {formatPromoCountdown(promoTimeLeft)}
+                  </span>
+                </div>
+              )}
+
+              {/* Stats row */}
+              <div style={{ display: 'flex', gap: '10px', marginTop: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                {[['✨', '1000+ фото оживлено'], ['⭐', '4.9 / 5 оценка'], ['⚡', '< 2 мин генерация']].map(([icon, label]) => (
+                  <div key={label} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: '10px', padding: '4px 11px', fontSize: '11px', color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>
+                    {icon} {label}
+                  </div>
+                ))}
               </div>
             </div>
+
+            {/* Bottom gradient */}
+            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '80px', background: 'linear-gradient(to top, #080b14, transparent)', zIndex: 3 }} />
+          </div>
         )}
 
-        <header style={{ backgroundColor: 'white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 1000 }}>
-          <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '16px 20px' }}>
+        {/* HEADER */}
+        <header style={{
+          background: 'rgba(8,11,20,0.9)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderBottom: '1px solid rgba(255,255,255,0.07)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 1000,
+        }}>
+          {/* Top accent line */}
+          <div style={{
+            position: 'absolute',
+            top: 0, left: 0, right: 0,
+            height: '2px',
+            background: 'linear-gradient(90deg, transparent, rgba(168,85,247,0.6), rgba(236,72,153,0.4), transparent)',
+          }} />
+          <div style={{ maxWidth: '640px', margin: '0 auto', padding: '12px 16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div
                   onClick={() => setSelectedModel(null)}
-                  style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+                  style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
               >
-                <Camera style={{ width: '32px', height: '32px', color: '#a855f7' }} />
-                <h1
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 'bold',
-                      background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      backgroundClip: 'text'
-                    }}
-                >
-                  Живое фото
-                </h1>
+                {/* Logo mark */}
+                <div style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, rgba(168,85,247,0.25), rgba(236,72,153,0.15))',
+                  border: '1px solid rgba(168,85,247,0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '18px',
+                }}>
+                  <Camera style={{ width: '18px', height: '18px', color: '#c4b5fd' }} />
+                </div>
+                <div>
+                  <h1 style={{
+                    fontSize: '17px',
+                    fontWeight: '800',
+                    background: 'linear-gradient(135deg, #c4b5fd 0%, #f0abfc 100%)',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    backgroundClip: 'text',
+                    margin: 0,
+                    lineHeight: 1.1,
+                    letterSpacing: '-0.3px'
+                  }}>
+                    Живое фото
+                  </h1>
+                  <p style={{ fontSize: '10px', color: '#475569', margin: 0, fontWeight: 500 }}>AI Photo Studio</p>
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div
                     onClick={handleBalanceClick}
                     style={{
-                      backgroundColor: '#f3e8ff',
-                      color: '#6b21a8',
-                      padding: '8px 16px',
-                      borderRadius: '20px',
-                      fontWeight: '600',
+                      background: 'rgba(168,85,247,0.12)',
+                      border: '1px solid rgba(168,85,247,0.25)',
+                      color: '#c4b5fd',
+                      padding: '8px 14px',
+                      borderRadius: '12px',
+                      fontWeight: '700',
                       cursor: 'pointer',
-                      transition: 'all 0.3s'
+                      fontSize: '14px',
+                      transition: 'all 0.2s ease',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
                     }}
                     onMouseEnter={(e) => {
-                      e.target.style.backgroundColor = '#e9d5ff';
-                      e.target.style.transform = 'scale(1.05)';
+                      e.currentTarget.style.background = 'rgba(168,85,247,0.2)';
+                      e.currentTarget.style.borderColor = 'rgba(168,85,247,0.5)';
+                      e.currentTarget.style.transform = 'scale(1.03)';
                     }}
                     onMouseLeave={(e) => {
-                      e.target.style.backgroundColor = '#f3e8ff';
-                      e.target.style.transform = 'scale(1)';
+                      e.currentTarget.style.background = 'rgba(168,85,247,0.12)';
+                      e.currentTarget.style.borderColor = 'rgba(168,85,247,0.25)';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                 >
+                  <span style={{ fontSize: '12px' }}>💎</span>
                   {loadingBalance ? '...' : `${balance} ₽`}
                 </div>
               </div>

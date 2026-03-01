@@ -520,17 +520,17 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
   // === JSX ===
   return (
-      <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)', paddingBottom: '100px' }}>
+      <div style={{ minHeight: '100vh', background: '#080b14', paddingBottom: '100px' }}>
         {/* HEADER */}
-        <div style={{ background: 'white', borderBottom: '1px solid #e5e7eb', padding: '16px 20px', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
+        <div style={{ background: 'rgba(8,11,20,0.95)', borderBottom: '1px solid rgba(255,255,255,0.08)', padding: '16px 20px', position: 'sticky', top: 0, zIndex: 100, backdropFilter: 'blur(8px)' }}>
           <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '24px', cursor: 'pointer', padding: '4px' }}>←</button>
+            <button onClick={onBack} style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)', color: '#f1f5f9', fontSize: '20px', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', lineHeight: 1 }}>←</button>
             <div>
-              <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Wand2 style={{ width: '28px', height: '28px', color: '#A78BFA' }} />
+              <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#f1f5f9', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wand2 style={{ width: '26px', height: '26px', color: '#A78BFA' }} />
                 Реставрация фото
               </h2>
-              <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 36px' }}>
+              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', margin: '3px 0 0 34px' }}>
                 Восстановление и улучшение фотографий
               </p>
             </div>
@@ -540,26 +540,26 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
         {/* MAIN CONTENT */}
         <div style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 20px' }}>
           {/* UPLOAD */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
               <ImageIcon style={{ width: '24px', height: '24px', color: '#A78BFA' }} />
-              <h3 style={{ fontSize: '20px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Загрузите изображение</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Загрузите изображение</h3>
             </div>
 
             <label
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                  border: '2px dashed #d1d5db', borderRadius: '12px', padding: '24px 12px',
+                  border: '2px dashed rgba(255,255,255,0.12)', borderRadius: '12px', padding: '24px 12px',
                   cursor: ui.loading ? 'not-allowed' : 'pointer', transition: 'all 0.3s',
-                  background: ui.loading ? '#f9fafb' : '#fafafa', opacity: ui.loading ? 0.6 : 1,
+                  background: ui.loading ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.05)', opacity: ui.loading ? 0.6 : 1,
                 }}
-                onMouseEnter={e => { if (!ui.loading) { e.currentTarget.style.borderColor = '#A78BFA'; e.currentTarget.style.background = '#faf5ff'; } }}
-                onMouseLeave={e => { if (!ui.loading) { e.currentTarget.style.borderColor = '#d1d5db'; e.currentTarget.style.background = '#fafafa'; } }}
+                onMouseEnter={e => { if (!ui.loading) { e.currentTarget.style.borderColor = '#A78BFA'; e.currentTarget.style.background = 'rgba(167,139,250,0.08)'; } }}
+                onMouseLeave={e => { if (!ui.loading) { e.currentTarget.style.borderColor = '#d1d5db'; e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; } }}
             >
               <input type="file" accept="image/*" onChange={handleFileChange} disabled={ui.loading} style={{ display: 'none' }} />
               <Upload style={{ width: '48px', height: '48px', color: '#A78BFA', marginBottom: '12px' }} />
-              <span style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px', textAlign: 'center' }}>Выберите изображение</span>
-              <span style={{ fontSize: '14px', color: '#6b7280', textAlign: 'center' }}>Нажмите для выбора из галереи</span>
+              <span style={{ fontSize: '15px', fontWeight: '600', color: '#f1f5f9', marginBottom: '4px', textAlign: 'center' }}>Выберите изображение</span>
+              <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', textAlign: 'center' }}>Нажмите для выбора из галереи</span>
             </label>
 
             {form.previews.length > 0 && (
@@ -587,8 +587,8 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
 
           {/* PROMPT */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
-            <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '12px' }}>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px', marginBottom: '24px' }}>
+            <label style={{ display: 'block', fontSize: '15px', fontWeight: '700', color: '#f1f5f9', marginBottom: '12px' }}>
               Описание (что изменить/добавить)
             </label>
             <textarea
@@ -598,34 +598,34 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                 disabled={ui.loading}
                 rows={4}
                 style={{
-                  width: '100%', padding: '16px', fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px',
-                  resize: 'vertical', fontFamily: 'inherit', transition: 'border-color 0.2s',
-                  background: ui.loading ? '#f9fafb' : 'white', boxSizing: 'border-box',
+                  width: '100%', padding: '14px 16px', fontSize: '15px', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px',
+                  resize: 'vertical', fontFamily: 'inherit', outline: 'none',
+                  background: ui.loading ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)', color: '#f1f5f9', boxSizing: 'border-box',
                 }}
-                onFocus={e => e.target.style.borderColor = '#A78BFA'}
-                onBlur={e => e.target.style.borderColor = '#e5e7eb'}
+                onFocus={e => e.target.style.borderColor = 'rgba(167,139,250,0.6)'}
+                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
             />
           </div>
 
           {/* TIPS */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '20px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
               <Lightbulb style={{ width: '22px', height: '22px', color: '#f59e0b' }} />
-              <h4 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Советы для лучшего результата</h4>
+              <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Советы для лучшего результата</h4>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ padding: '14px 16px', background: '#fef3c7', borderLeft: '4px solid #f59e0b', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#78350f', margin: 0, lineHeight: '1.6' }}>
-                  Опишите, что нужно исправить или улучшить. Например: "восстановить поврежденные участки", "сделать цвета ярче"
+              <div style={{ padding: '12px 14px', background: 'rgba(245,158,11,0.1)', borderLeft: '3px solid #f59e0b', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(253,230,138,0.9)', margin: 0, lineHeight: '1.6' }}>
+                  Опишите, что нужно исправить или улучшить. Например: «восстановить поврежденные участки», «сделать цвета ярче»
                 </p>
               </div>
-              <div style={{ padding: '14px 16px', background: '#f0fdf4', borderLeft: '4px solid #10b981', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#065f46', margin: 0, lineHeight: '1.6' }}>
+              <div style={{ padding: '12px 14px', background: 'rgba(16,185,129,0.1)', borderLeft: '3px solid #10b981', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(110,231,183,0.9)', margin: 0, lineHeight: '1.6' }}>
                   Обработка занимает 30-60 секунд. Результат появится автоматически
                 </p>
               </div>
-              <div style={{ padding: '14px 16px', background: '#fef2f2', borderLeft: '4px solid #ef4444', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#991b1b', margin: 0, lineHeight: '1.6' }}>
+              <div style={{ padding: '12px 14px', background: 'rgba(239,68,68,0.1)', borderLeft: '3px solid #ef4444', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(252,165,165,0.9)', margin: 0, lineHeight: '1.6' }}>
                   Перед генерацией обязательно выключите VPN
                 </p>
               </div>
@@ -634,7 +634,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* ERROR */}
           {ui.error && (
-              <div style={{ background: '#fee', border: '1px solid #fcc', borderRadius: '12px', padding: '16px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '12px', padding: '16px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <AlertCircle style={{ width: '20px', height: '20px', color: '#dc2626', flexShrink: 0 }} />
                 <span style={{ color: '#dc2626', fontSize: '15px' }}>{ui.error}</span>
               </div>
@@ -642,17 +642,17 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* RESULT */}
           {ui.result && (
-              <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
+              <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
                   <CheckCircle style={{ width: '24px', height: '24px', color: '#10b981' }} />
-                  <h3 style={{ fontSize: '20px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Готово!</h3>
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Готово!</h3>
                 </div>
 
                 {Array.isArray(ui.result) ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
                       {ui.result.map((img, index) => (
-                          <div key={index} style={{ background: '#f9fafb', borderRadius: '12px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                            <div style={{ width: '100%', maxHeight: '400px', overflow: 'hidden', borderRadius: '8px', marginBottom: '12px', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <div key={index} style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ width: '100%', maxHeight: '400px', overflow: 'hidden', borderRadius: '8px', marginBottom: '12px', backgroundColor: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               <img src={img} alt={`Result ${index + 1}`} style={{ width: '100%', height: 'auto', maxHeight: '400px', objectFit: 'contain' }} />
                             </div>
                             <button
@@ -675,7 +675,7 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
                     </div>
                 ) : (
                     <>
-                      <div style={{ width: '100%', maxHeight: '600px', overflow: 'hidden', borderRadius: '12px', marginBottom: '20px', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
+                      <div style={{ width: '100%', maxHeight: '600px', overflow: 'hidden', borderRadius: '12px', marginBottom: '20px', backgroundColor: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.4)' }}>
                         <img src={ui.result} alt="Result" style={{ width: '100%', height: 'auto', maxHeight: '600px', objectFit: 'contain' }} />
                       </div>
                       <button
@@ -700,11 +700,11 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* ACTIVE GENERATION INFO */}
           {payment.hasActiveGeneration && !ui.loading && (
-              <div style={{ background: '#fefce8', border: '1px solid #f59e0b', borderRadius: '12px', padding: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Loader style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite', color: '#d97706' }} />
+              <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '12px', padding: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Loader style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite', color: '#fbbf24' }} />
                 <div>
-                  <strong>Генерация на сервере...</strong><br />
-                  <span style={{ fontSize: '14px', color: '#92400e' }}>
+                  <strong style={{ color: '#f1f5f9' }}>Генерация на сервере...</strong><br />
+                  <span style={{ fontSize: '13px', color: 'rgba(253,230,138,0.75)' }}>
                 Результат придёт в бот, даже если вы закроете приложение
               </span>
                 </div>
@@ -713,15 +713,15 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* LOADING INFO */}
           {ui.loading && (
-              <div style={{ background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)', border: '2px solid #d8b4fe', borderRadius: '16px', padding: '24px', marginBottom: '24px' }}>
+              <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(167,139,250,0.3)', borderRadius: '16px', padding: '24px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                   <Loader style={{ width: '24px', height: '24px', color: '#A78BFA', animation: 'spin 1s linear infinite' }} />
-                  <h4 style={{ fontSize: '18px', fontWeight: 'bold', color: '#6b21a8', margin: 0 }}>Обработка изображения...</h4>
+                  <h4 style={{ fontSize: '17px', fontWeight: '700', color: '#c4b5fd', margin: 0 }}>Обработка изображения...</h4>
                 </div>
-                <p style={{ fontSize: '15px', color: '#6b21a8', margin: 0, lineHeight: '1.6' }}>
+                <p style={{ fontSize: '14px', color: 'rgba(196,181,253,0.8)', margin: 0, lineHeight: '1.6' }}>
                   Пожалуйста, подождите. Обработка может занять до минуты.
                 </p>
-                <div style={{ marginTop: '16px', height: '6px', background: '#e9d5ff', borderRadius: '3px', overflow: 'hidden' }}>
+                  <div style={{ marginTop: '16px', height: '6px', background: 'rgba(167,139,250,0.2)', borderRadius: '3px', overflow: 'hidden' }}>
                   <div style={{
                     height: '100%', width: '100%',
                     background: 'linear-gradient(90deg, #A78BFA, #8b5cf6, #A78BFA)',
@@ -735,17 +735,17 @@ const FluxKontext = ({ onBack, tg, onBalanceUpdate }) => {
           <div style={{ marginBottom: '16px' }}>
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '16px', background: availableBalance < payment.servicePrice ? '#fef2f2' : '#f0fdf4',
+              padding: '16px', background: availableBalance < payment.servicePrice ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
               borderRadius: '12px', marginBottom: '16px',
-              border: availableBalance < payment.servicePrice ? '2px solid #fca5a5' : '2px solid #86efac',
+              border: availableBalance < payment.servicePrice ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(16,185,129,0.35)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Wallet style={{ width: '20px', height: '20px', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }} />
-                <span style={{ fontWeight: '600', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }}>
+                <Wallet style={{ width: '20px', height: '20px', color: availableBalance < payment.servicePrice ? '#fca5a5' : '#6ee7b7' }} />
+                <span style={{ fontWeight: '600', color: availableBalance < payment.servicePrice ? '#fca5a5' : '#6ee7b7' }}>
                 {payment.loadingBalance ? 'Загрузка...' : `Ваш баланс: ${payment.balance}₽ (доступно: ${availableBalance}₽)`}
               </span>
               </div>
-              <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
+              <div style={{ fontWeight: '700', color: 'rgba(255,255,255,0.7)', fontSize: '15px' }}>
                 Стоимость: {payment.servicePrice}₽
               </div>
             </div>

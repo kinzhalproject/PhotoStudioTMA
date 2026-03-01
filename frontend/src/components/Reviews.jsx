@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Star, ThumbsUp, Edit, Trash2, Send, X } from 'lucide-react';
+import { ArrowLeft, Star, Edit, Trash2, Send, X } from 'lucide-react';
 import apiService from '../services/api.service';
 
 const Reviews = ({ onBack }) => {
@@ -10,11 +10,11 @@ const Reviews = ({ onBack }) => {
   const [formData, setFormData] = useState({
     rating: 5,
     text: '',
-    service: 'general'  // Изменено с 'both' на 'general'
+    service: 'general'  
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Загрузка отзывов при монтировании
+ 
   useEffect(() => {
     loadReviews();
   }, []);
@@ -51,8 +51,6 @@ const Reviews = ({ onBack }) => {
       }
       return;
     }
-    //BadReview
-    // ✅ Проверка рейтинга на фронтенде
     if (formData.rating < 4) {
       const tg = window.Telegram?.WebApp;
       if (tg && tg.showAlert) {
@@ -100,8 +98,6 @@ const Reviews = ({ onBack }) => {
 
   const handleDeleteReview = async (reviewId) => {
     const tg = window.Telegram?.WebApp;
-    
-    // Подтверждение удаления
     const confirmed = tg && tg.showConfirm 
       ? await new Promise(resolve => {
           tg.showConfirm('Вы уверены, что хотите удалить этот отзыв?', resolve);
@@ -151,8 +147,6 @@ const Reviews = ({ onBack }) => {
       }
       return;
     }
-    //BadReview
-    // ✅ Проверка рейтинга на фронтенде
     if (editingReview.rating < 4) {
       const tg = window.Telegram?.WebApp;
       if (tg && tg.showAlert) {
@@ -233,33 +227,16 @@ const Reviews = ({ onBack }) => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
+    <div style={{ minHeight: '100vh', background: '#080b14', padding: '20px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Header */}
         <button
           onClick={onBack}
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: 'white',
-            border: '2px solid #e5e7eb',
-            borderRadius: '12px',
-            padding: '12px 24px',
-            fontSize: '16px',
-            fontWeight: '600',
-            color: '#374151',
-            cursor: 'pointer',
-            transition: 'all 0.3s',
-            marginBottom: '32px'
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.backgroundColor = '#f9fafb';
-            e.target.style.borderColor = '#d1d5db';
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.backgroundColor = 'white';
-            e.target.style.borderColor = '#e5e7eb';
+            display: 'flex', alignItems: 'center', gap: '8px',
+            background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: '12px', padding: '10px 20px', fontSize: '15px',
+            fontWeight: '600', color: '#f1f5f9', cursor: 'pointer', marginBottom: '32px'
           }}
         >
           <ArrowLeft style={{ width: '20px', height: '20px' }} />
@@ -267,44 +244,39 @@ const Reviews = ({ onBack }) => {
         </button>
 
         <div style={{ textAlign: 'center', marginBottom: '60px' }}>
-          <h1 style={{ fontSize: '42px', fontWeight: 'bold', color: '#1f2937', marginBottom: '16px' }}>
+          <h1 style={{ fontSize: '28px', fontWeight: '800', color: '#f1f5f9', marginBottom: '12px' }}>
             ⭐ Отзывы пользователей
           </h1>
-          <p style={{ color: '#6b7280', fontSize: '18px' }}>
+          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '16px' }}>
             Поделитесь своим опытом использования сервиса
           </p>
         </div>
 
         {/* Форма добавления отзыва */}
         <div style={{
-          backgroundColor: 'white',
+          background: 'rgba(255,255,255,0.04)',
           borderRadius: '20px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-          padding: '40px',
-          marginBottom: '40px'
+          border: '1px solid rgba(255,255,255,0.08)',
+          padding: '32px',
+          marginBottom: '32px'
         }}>
-          <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#1f2937', marginBottom: '24px' }}>
+          <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#f1f5f9', marginBottom: '20px' }}>
             📝 Оставить отзыв
           </h2>
           
           <form onSubmit={handleSubmit}>
             {/* Выбор сервиса */}
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '10px' }}>
                 О каком сервисе отзыв?
               </label>
               <select
                 value={formData.service}
                 onChange={(e) => setFormData({ ...formData, service: e.target.value })}
                 style={{
-                  width: '100%',
-                  padding: '14px 18px',
-                  fontSize: '16px',
-                  borderRadius: '12px',
-                  border: '2px solid #e5e7eb',
-                  backgroundColor: 'white',
-                  cursor: 'pointer',
-                  transition: 'all 0.3s'
+                  width: '100%', padding: '12px 16px', fontSize: '15px',
+                  borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.06)', color: '#f1f5f9', cursor: 'pointer'
                 }}
               >
                 <option value="both">🎯 Все сервисы</option>
@@ -315,15 +287,7 @@ const Reviews = ({ onBack }) => {
 
             {/* Рейтинг */}
             <div style={{ marginBottom: '24px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '12px'
-                }}
-              >
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '10px' }}>
                 Ваша оценка
               </label>
 
@@ -347,7 +311,7 @@ const Reviews = ({ onBack }) => {
 
             {/* Текст отзыва */}
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '10px' }}>
                 Ваш отзыв (минимум 10 символов)
               </label>
               <textarea
@@ -356,17 +320,13 @@ const Reviews = ({ onBack }) => {
                 placeholder="Расскажите о вашем опыте использования сервиса..."
                 rows={5}
                 style={{
-                  width: '100%',
-                  padding: '14px 18px',
-                  fontSize: '16px',
-                  borderRadius: '12px',
-                  border: '2px solid #e5e7eb',
-                  resize: 'vertical',
-                  fontFamily: 'inherit',
-                  transition: 'all 0.3s'
+                  width: '100%', padding: '12px 16px', fontSize: '15px',
+                  borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.06)', color: '#f1f5f9',
+                  resize: 'vertical', fontFamily: 'inherit'
                 }}
               />
-              <div style={{ fontSize: '14px', color: '#6b7280', marginTop: '8px' }}>
+              <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', marginTop: '6px' }}>
                 {formData.text.length} / 1000 символов
               </div>
             </div>
@@ -402,27 +362,21 @@ const Reviews = ({ onBack }) => {
 
         {/* Список отзывов */}
         <div>
-          <h2 style={{ fontSize: '28px', fontWeight: 'bold', color: '#1f2937', marginBottom: '24px', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#f1f5f9', marginBottom: '20px', textAlign: 'center' }}>
             💬 Все отзывы ({reviews.length})
           </h2>
 
           {loading ? (
             <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-              <p style={{ fontSize: '18px', color: '#6b7280' }}>Загрузка отзывов...</p>
+              <p style={{ fontSize: '17px', color: 'rgba(255,255,255,0.45)' }}>Загрузка отзывов...</p>
             </div>
           ) : reviews.length === 0 ? (
-            <div style={{
-              backgroundColor: 'white',
-              borderRadius: '20px',
-              padding: '60px 40px',
-              textAlign: 'center',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.12)'
-            }}>
+            <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '16px', padding: '48px 32px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.08)' }}>
               <p style={{ fontSize: '48px', marginBottom: '16px' }}>📭</p>
-              <p style={{ fontSize: '20px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+              <p style={{ fontSize: '18px', fontWeight: '600', color: '#f1f5f9', marginBottom: '8px' }}>
                 Пока нет отзывов
               </p>
-              <p style={{ fontSize: '16px', color: '#6b7280' }}>
+              <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.4)' }}>
                 Станьте первым, кто оставит отзыв о нашем сервисе!
               </p>
             </div>
@@ -432,18 +386,16 @@ const Reviews = ({ onBack }) => {
                 <div
                   key={review._id}
                   style={{
-                    backgroundColor: 'white',
-                    borderRadius: '20px',
-                    padding: '32px',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                    position: 'relative'
+                    background: 'rgba(255,255,255,0.04)',
+                    borderRadius: '16px', padding: '24px',
+                    border: '1px solid rgba(255,255,255,0.08)', position: 'relative'
                   }}
                 >
                   {editingReview && editingReview._id === review._id ? (
                     // Режим редактирования
                     <div>
                       <div style={{ marginBottom: '20px' }}>
-                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '8px' }}>
                           Оценка
                         </label>
                         <div style={{ display: 'flex', gap: '8px' }}>
@@ -464,7 +416,7 @@ const Reviews = ({ onBack }) => {
                       </div>
 
                       <div style={{ marginBottom: '20px' }}>
-                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '8px' }}>
                           Текст отзыва
                         </label>
                         <textarea
@@ -474,11 +426,15 @@ const Reviews = ({ onBack }) => {
                           style={{
                             width: '100%',
                             padding: '12px',
-                            fontSize: '16px',
+                            fontSize: '15px',
                             borderRadius: '12px',
-                            border: '2px solid #e5e7eb',
+                            border: '1px solid rgba(255,255,255,0.12)',
                             resize: 'vertical',
-                            fontFamily: 'inherit'
+                            fontFamily: 'inherit',
+                            background: 'rgba(255,255,255,0.06)',
+                            color: '#f1f5f9',
+                            outline: 'none',
+                            boxSizing: 'border-box'
                           }}
                         />
                       </div>
@@ -531,10 +487,10 @@ const Reviews = ({ onBack }) => {
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '16px' }}>
                         <div>
-                          <div style={{ fontWeight: '700', fontSize: '18px', color: '#1f2937', marginBottom: '4px' }}>
+                          <div style={{ fontWeight: '700', fontSize: '16px', color: '#f1f5f9', marginBottom: '4px' }}>
                             {review.userName}
                           </div>
-                          <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)' }}>
                             {formatDate(review.createdAt)}
                           </div>
                         </div>
@@ -545,20 +501,12 @@ const Reviews = ({ onBack }) => {
                             <button
                               onClick={() => handleEditReview(review)}
                               style={{
-                                background: '#f3f4f6',
-                                border: 'none',
-                                borderRadius: '8px',
-                                padding: '8px 12px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                transition: 'all 0.3s'
+                                background: 'rgba(255,255,255,0.07)', border: 'none',
+                                borderRadius: '8px', padding: '7px 10px',
+                                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
                               }}
-                              onMouseEnter={(e) => e.target.style.background = '#e5e7eb'}
-                              onMouseLeave={(e) => e.target.style.background = '#f3f4f6'}
                             >
-                              <Edit style={{ width: '16px', height: '16px', color: '#6b7280' }} />
+                              <Edit style={{ width: '16px', height: '16px', color: 'rgba(255,255,255,0.5)' }} />
                             </button>
                           )}
                           
@@ -567,18 +515,10 @@ const Reviews = ({ onBack }) => {
                             <button
                               onClick={() => handleDeleteReview(review._id)}
                               style={{
-                                background: '#fee2e2',
-                                border: 'none',
-                                borderRadius: '8px',
-                                padding: '8px 12px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                transition: 'all 0.3s'
+                                background: 'rgba(239,68,68,0.12)', border: 'none',
+                                borderRadius: '8px', padding: '7px 10px',
+                                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
                               }}
-                              onMouseEnter={(e) => e.target.style.background = '#fecaca'}
-                              onMouseLeave={(e) => e.target.style.background = '#fee2e2'}
                             >
                               <Trash2 style={{ width: '16px', height: '16px', color: '#dc2626' }} />
                             </button>
@@ -589,8 +529,8 @@ const Reviews = ({ onBack }) => {
                       {/* Сервис */}
                       <div style={{
                         display: 'inline-block',
-                        background: '#f3e8ff',
-                        color: '#7c3aed',
+                        background: 'rgba(168,85,247,0.15)',
+                        color: '#c4b5fd',
                         padding: '6px 12px',
                         borderRadius: '8px',
                         fontSize: '12px',
@@ -619,7 +559,7 @@ const Reviews = ({ onBack }) => {
                       <p style={{
                         fontSize: '16px',
                         lineHeight: '1.6',
-                        color: '#374151',
+                        color: '#e2e8f0',
                         marginBottom: '16px',
                         whiteSpace: 'pre-wrap'
                       }}>

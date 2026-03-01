@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import apiService from '../services/api.service';
-import { ChevronLeft, Users, TrendingUp, Activity, UserPlus } from 'lucide-react';
-
 const AdminStats = ({ onBack, tg, onSelectBroadcast }) => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);

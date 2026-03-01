@@ -1,211 +1,284 @@
 import React, { useState, useEffect } from 'react';
 
+const CARDS = [
+  {
+    id: 'kling',
+    name: 'Оживить фото',
+    description: 'Создаёт видео из фотографии за 5 секунд — оживите любой снимок',
+    icon: '🎬',
+    gradient: 'linear-gradient(135deg, #ef4444, #f97316)',
+    badge: '135 ₽',
+    badgeColor: '#fca5a5',
+    badgeBg: 'rgba(239,68,68,0.12)',
+    badgeBorder: 'rgba(239,68,68,0.25)',
+  },
+  {
+    id: 'flux',
+    name: 'Реставрация и оцветление',
+    description: 'Восстановление старых фото, добавление цвета и улучшение качества',
+    icon: '🎨',
+    gradient: 'linear-gradient(135deg, #a855f7, #7c3aed)',
+    badge: '65 ₽',
+    badgeColor: '#c4b5fd',
+    badgeBg: 'rgba(168,85,247,0.12)',
+    badgeBorder: 'rgba(168,85,247,0.25)',
+  },
+  {
+    id: 'personalOrder',
+    name: 'Видео-поздравление',
+    description: 'Уникальное видео-поздравление под ключ — пришлите фото, мы сделаем всё',
+    icon: '🎂',
+    gradient: 'linear-gradient(135deg, #f97316, #f59e0b)',
+    badge: 'Быстро',
+    badgeColor: '#fcd34d',
+    badgeBg: 'rgba(245,158,11,0.12)',
+    badgeBorder: 'rgba(245,158,11,0.25)',
+  },
+  {
+    id: 'balance',
+    name: 'Пополнить Баланс',
+    description: 'Пополните баланс и используйте все возможности AI-студии',
+    icon: '💎',
+    gradient: 'linear-gradient(135deg, #a855f7, #ec4899)',
+    badge: null, // will be injected with balance
+    badgeColor: '#c4b5fd',
+    badgeBg: 'rgba(168,85,247,0.12)',
+    badgeBorder: 'rgba(168,85,247,0.25)',
+  },
+  {
+    id: 'reviews',
+    name: 'Отзывы пользователей',
+    description: 'Реальные истории клиентов и их впечатления от сервиса',
+    icon: '⭐',
+    gradient: 'linear-gradient(135deg, #f59e0b, #fbbf24)',
+    badge: '4.9 / 5',
+    badgeColor: '#fcd34d',
+    badgeBg: 'rgba(245,158,11,0.12)',
+    badgeBorder: 'rgba(245,158,11,0.25)',
+  },
+  {
+    id: 'support',
+    name: 'Служба поддержки',
+    description: 'Мы всегда рады помочь. Свяжитесь с нами в Telegram по любому вопросу',
+    icon: '💬',
+    gradient: 'linear-gradient(135deg, #0088cc, #0066aa)',
+    badge: '24/7',
+    badgeColor: '#67e8f9',
+    badgeBg: 'rgba(0,136,204,0.12)',
+    badgeBorder: 'rgba(0,136,204,0.25)',
+  },
+];
+
+const ADMIN_CARD = {
+  id: 'admin',
+  name: 'Панель администратора',
+  description: 'Статистика пользователей, транзакций и управление сервисом',
+  icon: '⚙️',
+  gradient: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+  badge: 'ADMIN',
+  badgeColor: '#a5b4fc',
+  badgeBg: 'rgba(99,102,241,0.12)',
+  badgeBorder: 'rgba(99,102,241,0.3)',
+};
+
+const BTN_LABELS = {
+  kling: 'Оживить фото',
+  flux: 'Реставрировать',
+  personalOrder: 'Заказать',
+  balance: 'Пополнить',
+  howItWorks: 'Подробнее',
+  reviews: 'Читать отзывы',
+  about: 'Подробнее',
+  support: 'Написать нам',
+  admin: 'Открыть панель',
+};
+
 const ModelSelector = ({ onSelect, appMode, balance = 0, onBalanceClick, tg }) => {
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // Проверяем, является ли пользователь админом по Telegram ID
   useEffect(() => {
-    const checkAdmin = () => {
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        const userTelegramId = tg.initDataUnsafe.user.id;
-        
-        // Получаем список админ ID из env переменной
-        const adminIds = (process.env.REACT_APP_ADMIN_IDS || '').split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
-        
-        const isUserAdmin = adminIds.includes(userTelegramId);
-        setIsAdmin(isUserAdmin);
-        console.log(`🔐 Admin check: user ID ${userTelegramId} - ${isUserAdmin ? 'IS ADMIN ✅' : 'NOT ADMIN'}`);
-      }
-    };
-
-    checkAdmin();
+    if (tg?.initDataUnsafe?.user) {
+      const userId = tg.initDataUnsafe.user.id;
+      const adminIds = (process.env.REACT_APP_ADMIN_IDS || '')
+        .split(',')
+        .map(id => parseInt(id.trim()))
+        .filter(id => !isNaN(id));
+      setIsAdmin(adminIds.includes(userId));
+    }
   }, [tg]);
 
-  const cards = [
-    {
-      id: 'kling',
-      name: 'Оживить фото',
-      description: 'Создаёт видео из изображения (5 сек)',
-      icon: '🎬',
-      color: '#FF6B6B',
-      badge: '135 ₽'
-    },
-    {
-      id: 'flux',
-      name: 'Восстановление и оцветление фото',
-      description: 'Редактирование и улучшение изображений',
-      icon: '🎨',
-      color: '#A78BFA',
-      badge: '65 ₽'
-    },
-    {
-      id: 'personalOrder',
-      name: 'Заказать видео поздравление',
-      description: '🎬 Видео-подарки под ключ — вы только отправляете фото, мы делаем остальное',
-      icon: '🎂',
-      color: '#ff8b00',
-      badge: 'быстро и оригинально'
-    },
-    {
-      id: 'balance',
-      name: 'Пополнить Баланс',
-      icon: '💳',
-      color: '#a855f7',
-      badge: `${balance} ₽`
-    },
-    {
-      id: 'howItWorks',
-      name: 'Как Это Работает',
-      description: '🎯 Выберите режим\n📤 Загрузите фото\n🤖 AI обработка\n✅ Получите результат',
-      icon: '📋',
-      color: '#3b82f6',
-      badge: '4 шага'
-    },
-    
-    {
-      id: 'reviews',
-      name: 'Отзывы Пользователей',
-      description: '',
-      icon: '⭐',
-      color: '#eab308',
-      badge: '4.9/5'
-    },
-    {
-      id: 'about',
-      name: 'О Сервисе',
-      description: '⚡ Быстро - за 30-120 секунд\n🛡️ Безопасно - шифрование\n✅ Качественно - лучшие AI модели',
-      icon: '🤖',
-      color: '#10b981',
-      badge: 'AI Tech'
-    },
-    {
-      id: 'support',
-      name: 'Служба Поддержки',
-      description: 'Мы всегда рады помочь вам. Обращайтесь в наш Telegram бот по любым вопросам',
-      icon: '💬',
-      color: '#0088cc',
-      badge: '24/7'
-    }
-  ];
+  const displayCards = isAdmin ? [...CARDS, ADMIN_CARD] : CARDS;
 
-  // Добавляем админ-карточку, если пользователь админ
-  const adminCard = {
-    id: 'admin',
-    name: 'Админ-Панель',
-    description: '📊 Статистика\n👥 Пользователи\n💳 Транзакции\n✨ Новые пользователи',
-    icon: '⚙️',
-    color: '#8b5cf6',
-    badge: 'ADMIN'
-  };
-
-  const displayCards = isAdmin ? [...cards, adminCard] : cards;
-
-  const handleCardClick = (cardId) => {
+  const handleClick = (cardId) => {
     if (cardId === 'balance' && onBalanceClick) {
-      // Специальная обработка для пополнения баланса
       onBalanceClick();
     } else {
-      // Обычная обработка для других карточек
       onSelect(cardId);
     }
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px 0 40px 0' }}>
-      <section style={{ padding: '0 20px', maxWidth: '1400px', margin: '0 auto' }}>
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', 
-          gap: '24px',
-          padding: '0 0 20px 0'
+    <div style={{ padding: '20px 0 60px' }}>
+      {/* Section title */}
+      <div style={{ marginBottom: '20px', textAlign: 'center' }}>
+        <p style={{
+          fontSize: '12px',
+          fontWeight: 700,
+          color: 'rgba(255,255,255,0.35)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.1em',
+          margin: 0,
         }}>
-          {displayCards.map((card) => (
+          Выберите инструмент
+        </p>
+      </div>
+
+      {/* Cards Grid */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+        gap: '14px',
+      }}>
+        {displayCards.map((card) => {
+          const badgeText = card.id === 'balance' ? `${balance} ₽` : card.badge;
+
+          return (
             <div
               key={card.id}
-              onClick={() => handleCardClick(card.id)}
+              onClick={() => handleClick(card.id)}
               style={{
-                backgroundColor: 'white',
+                background: 'rgba(15, 18, 30, 0.95)',
+                border: '1px solid rgba(255,255,255,0.07)',
                 borderRadius: '20px',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                padding: '32px',
+                padding: '22px',
                 cursor: 'pointer',
-                border: `3px solid ${card.color}`,
-                transition: 'all 0.3s',
+                transition: 'all 0.25s ease',
                 display: 'flex',
                 flexDirection: 'column',
-                minHeight: '280px'
+                minHeight: '220px',
+                position: 'relative',
+                overflow: 'hidden',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'scale(1.02)';
-                e.currentTarget.style.boxShadow = '0 16px 48px rgba(0,0,0,0.2)';
+                e.currentTarget.style.borderColor = 'rgba(168,85,247,0.3)';
+                e.currentTarget.style.boxShadow = '0 8px 32px rgba(168,85,247,0.15)';
+                e.currentTarget.style.transform = 'translateY(-3px)';
               }}
               onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.07)';
+                e.currentTarget.style.boxShadow = 'none';
+                e.currentTarget.style.transform = 'translateY(0)';
+              }}
+              onTouchStart={(e) => {
+                e.currentTarget.style.transform = 'scale(0.98)';
+              }}
+              onTouchEnd={(e) => {
                 e.currentTarget.style.transform = 'scale(1)';
-                e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,0,0,0.12)';
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <span style={{ fontSize: '56px', lineHeight: '1' }}>{card.icon}</span>
-                <span style={{ 
-                  backgroundColor: card.color === '#FF6B6B' || card.color === '#a855f7' ? '#d1fae5' : 
-                                 card.color === '#A78BFA' || card.color === '#8b5cf6' ? '#f3e8ff' : 
-                                 card.color === '#3b82f6' || card.color === '#0088cc' ? '#dbeafe' : 
-                                 card.color === '#eab308' ? '#fef3c7' :
-                                 card.color === '#8b5cf6' ? '#ede9fe' : '#d1fae5',
-                  color: card.color === '#FF6B6B' ? '#065f46' : 
-                         card.color === '#A78BFA' || card.color === '#8b5cf6' ? '#6b21a8' : 
-                         card.color === '#3b82f6' || card.color === '#0088cc' ? '#1e40af' : 
-                         card.color === '#eab308' ? '#92400e' : '#065f46',
-                  padding: '8px 16px', 
-                  borderRadius: '20px', 
-                  fontSize: '14px', 
-                  fontWeight: '700',
-                  whiteSpace: 'nowrap'
+              {/* Subtle gradient overlay */}
+              <div style={{
+                position: 'absolute',
+                top: 0, right: 0,
+                width: '120px', height: '120px',
+                background: card.gradient,
+                opacity: 0.05,
+                borderRadius: '0 20px 0 100%',
+                pointerEvents: 'none',
+              }} />
+
+              {/* Header: icon + badge */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: '16px',
+              }}>
+                {/* Icon wrapper */}
+                <div style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: '14px',
+                  background: card.gradient,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '24px',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+                  flexShrink: 0,
                 }}>
-                  {card.badge}
-                </span>
+                  {card.icon}
+                </div>
+
+                {/* Badge */}
+                {badgeText && (
+                  <span style={{
+                    background: card.badgeBg,
+                    border: `1px solid ${card.badgeBorder}`,
+                    color: card.badgeColor,
+                    padding: '5px 12px',
+                    borderRadius: '10px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    letterSpacing: '0.03em',
+                  }}>
+                    {badgeText}
+                  </span>
+                )}
               </div>
-              <h4 style={{ fontSize: '22px', fontWeight: 'bold', color: '#1f2937', marginBottom: '12px', lineHeight: '1.3' }}>
+
+              {/* Title */}
+              <h4 style={{
+                fontSize: '17px',
+                fontWeight: 800,
+                color: '#f1f5f9',
+                margin: '0 0 8px 0',
+                lineHeight: 1.25,
+                letterSpacing: '-0.02em',
+              }}>
                 {card.name}
               </h4>
-              <p style={{ 
-                color: '#6b7280', 
-                fontSize: '15px', 
-                marginBottom: '20px', 
+
+              {/* Description */}
+              <p style={{
+                color: 'rgba(255,255,255,0.45)',
+                fontSize: '13.5px',
+                margin: '0 0 18px 0',
                 flex: 1,
-                whiteSpace: 'pre-line',
-                lineHeight: '1.5'
+                lineHeight: 1.55,
               }}>
                 {card.description}
               </p>
+
+              {/* CTA Button */}
               <button
                 style={{
                   width: '100%',
-                  padding: '14px',
+                  padding: '12px',
                   borderRadius: '12px',
-                  fontWeight: '700',
-                  fontSize: '16px',
+                  fontWeight: 700,
+                  fontSize: '14px',
                   color: 'white',
-                  backgroundColor: card.color,
+                  background: card.gradient,
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'opacity 0.3s',
-                  marginTop: 'auto'
+                  transition: 'opacity 0.2s ease, transform 0.15s ease',
+                  letterSpacing: '0.02em',
+                  fontFamily: 'inherit',
                 }}
-                onMouseEnter={(e) => e.target.style.opacity = '0.9'}
-                onMouseLeave={(e) => e.target.style.opacity = '1'}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.88'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.97)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                onClick={(e) => { e.stopPropagation(); handleClick(card.id); }}
               >
-                {card.id === 'kling' || card.id === 'flux' ? 'выбрать' : 
-                 card.id === 'reviews' ? 'написать отзыв' : 
-                 card.id === 'balance' ? 'пополнить' :
-                 card.id === 'personalOrder' ? 'заказать' :
-                 card.id === 'admin' ? 'открыть' :
-                 card.id === 'support' ? 'связаться с нами' : 'подробнее'}
+                {BTN_LABELS[card.id] || 'Открыть'} →
               </button>
             </div>
-          ))}
-        </div>
-      </section>
+          );
+        })}
+      </div>
     </div>
   );
 };

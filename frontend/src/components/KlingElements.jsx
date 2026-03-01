@@ -10,10 +10,9 @@ import {
   ImageIcon,
   Lightbulb,
   Wallet,
-  RefreshCw,
 } from 'lucide-react';
 import apiService from '../services/api.service';
-import generationGuard from '../utils/generationGuard'; // NEW (fixed path)
+import generationGuard from '../utils/generationGuard'; 
 import { useInterval } from '../hooks/useInterval';
 
 const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
@@ -38,6 +37,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   });
 
   // add UI banner state
+  // eslint-disable-next-line no-unused-vars
   const [banner, setBanner] = useState(null); // null | { type:'info'|'warning', text: string }
 
   // === REFS + ВЫЧИСЛЯЕМЫЕ ===
@@ -190,6 +190,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // === POLLING ===
@@ -364,6 +365,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   };
 
   // === СБРОС ЗАВИСШЕЙ ГЕНЕРАЦИИ ===
+  // eslint-disable-next-line no-unused-vars
   const handleResetGeneration = () => {
     if (tg?.showPopup) {
       tg.showPopup({
@@ -404,6 +406,7 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
   };
 
   // === РУЧНОЕ ОБНОВЛЕНИЕ БАЛАНСА ===
+  // eslint-disable-next-line no-unused-vars
   const handleRefreshBalance = async () => {
     try {
       await loadBalance();
@@ -629,28 +632,20 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
     window.dispatchEvent(new CustomEvent('navigate-to-balance'));
   };
 
-  // Render: show banner near top of component
-  // inside JSX return put:
-  /*
-    {banner && (
-      <div className={`banner banner-${banner.type}`}>
-        {banner.text}
-      </div>
-    )}
-  */
+
 
   // === JSX ===
   return (
-      <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 100%)', paddingBottom: '100px' }}>
+      <div style={{ minHeight: '100vh', background: '#080b14', paddingBottom: '100px' }}>
         {/* HEADER */}
-        <div style={{ background: 'white', borderBottom: '1px solid #e5e7eb', padding: '16px 20px', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
+        <div style={{ background: 'rgba(8,11,20,0.95)', borderBottom: '1px solid rgba(255,255,255,0.08)', padding: '16px 20px', position: 'sticky', top: 0, zIndex: 100, backdropFilter: 'blur(10px)' }}>
           <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <button onClick={onBack} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '24px', cursor: 'pointer', padding: '4px' }}>←</button>
+            <button onClick={onBack} style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)', color: '#f1f5f9', fontSize: '20px', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', lineHeight: 1 }}>←</button>
             <div>
-              <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Video style={{ width: '28px', height: '28px', color: '#FF6B6B' }} /> Оживить фото
+              <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#f1f5f9', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Video style={{ width: '26px', height: '26px', color: '#FF6B6B' }} /> Оживить фото
               </h2>
-              <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 36px' }}>Превратите фото в живое видео</p>
+              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', margin: '3px 0 0 34px' }}>Превратите фото в живое видео</p>
             </div>
           </div>
         </div>
@@ -658,20 +653,20 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
         {/* MAIN CONTENT */}
         <div style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 20px' }}>
           {/* UPLOAD */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-              <ImageIcon style={{ width: '24px', height: '24px', color: '#FF6B6B' }} />
-              <h3 style={{ fontSize: '20px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Загрузите изображение</h3>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+              <ImageIcon style={{ width: '22px', height: '22px', color: '#FF6B6B' }} />
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Загрузите изображение</h3>
             </div>
             <label style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              border: '2px dashed #d1d5db', borderRadius: '12px', padding: '24px 12px',
-              cursor: ui.loading ? 'not-allowed' : 'pointer', background: ui.loading ? '#f9fafb' : '#fafafa', opacity: ui.loading ? 0.6 : 1,
+              border: '2px dashed rgba(255,255,255,0.12)', borderRadius: '12px', padding: '24px 12px',
+              cursor: ui.loading ? 'not-allowed' : 'pointer', background: ui.loading ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.04)', opacity: ui.loading ? 0.5 : 1,
             }}>
               <input type="file" accept="image/*" onChange={handleFileChange} disabled={ui.loading} style={{ display: 'none' }} />
-              <Upload style={{ width: '48px', height: '48px', color: '#A78BFA', marginBottom: '12px' }} />
-              <span style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937' }}>Выберите изображение</span>
-              <span style={{ fontSize: '14px', color: '#6b7280' }}>Нажмите для выбора</span>
+              <Upload style={{ width: '44px', height: '44px', color: '#A78BFA', marginBottom: '10px' }} />
+              <span style={{ fontSize: '15px', fontWeight: '600', color: '#f1f5f9' }}>Выберите изображение</span>
+              <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)' }}>Нажмите для выбора</span>
             </label>
             {form.previews.length > 0 && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '16px', marginTop: '24px' }}>
@@ -691,53 +686,53 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
           </div>
 
           {/* PROMPT */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
-            <label style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '12px', display: 'block' }}>Описание видео</label>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px', marginBottom: '20px' }}>
+            <label style={{ fontSize: '15px', fontWeight: '700', color: '#f1f5f9', marginBottom: '12px', display: 'block' }}>Описание видео</label>
             <textarea
                 value={form.prompt}
                 onChange={e => setForm(prev => ({ ...prev, prompt: e.target.value }))}
                 placeholder="Например: человек улыбается и машет рукой"
                 disabled={ui.loading}
                 rows={4}
-                style={{ width: '100%', padding: '16px', fontFamily: 'inherit',  fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px', resize: 'vertical' }}
-                onFocus={e => e.target.style.borderColor = '#FF6B6B'}
-                onBlur={e => e.target.style.borderColor = '#e5e7eb'}
+                style={{ width: '100%', padding: '14px 16px', fontFamily: 'inherit', fontSize: '15px', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', resize: 'vertical', background: 'rgba(255,255,255,0.05)', color: '#f1f5f9', outline: 'none', boxSizing: 'border-box' }}
+                onFocus={e => e.target.style.borderColor = 'rgba(255,107,107,0.5)'}
+                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
             />
           </div>
 
           {/* TIPS */}
-          <div style={{ background: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <Lightbulb style={{ width: '22px', height: '22px', color: '#f59e0b' }} />
-              <h4 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Советы</h4>
+          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '22px', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+              <Lightbulb style={{ width: '20px', height: '20px', color: '#f59e0b' }} />
+              <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Советы</h4>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ padding: '14px 16px', background: '#fef3c7', borderLeft: '4px solid #f59e0b', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#78350f', margin: 0 }}>Опишите движение: "человек улыбается", "листья на ветру"</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ padding: '12px 14px', background: 'rgba(245,158,11,0.1)', borderLeft: '3px solid #f59e0b', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(253,230,138,0.9)', margin: 0 }}>Опишите движение: «человек улыбается», «листья на ветру»</p>
               </div>
-              <div style={{ padding: '14px 16px', background: '#f0fdf4', borderLeft: '4px solid #10b981', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#065f46', margin: 0 }}>Генерация: 2–5 минут. Результат придёт в бот даже если закроете страницу</p>
+              <div style={{ padding: '12px 14px', background: 'rgba(16,185,129,0.1)', borderLeft: '3px solid #10b981', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(110,231,183,0.9)', margin: 0 }}>Генерация: 2–5 минут. Результат придёт в бот даже если закроете страницу</p>
               </div>
-              <div style={{ padding: '14px 16px', background: '#fef2f2', borderLeft: '4px solid #ef4444', borderRadius: '8px' }}>
-                <p style={{ fontSize: '14px', color: '#991b1b', margin: 0 }}>Выключите VPN перед генерацией</p>
+              <div style={{ padding: '12px 14px', background: 'rgba(239,68,68,0.1)', borderLeft: '3px solid #ef4444', borderRadius: '8px' }}>
+                <p style={{ fontSize: '13px', color: 'rgba(252,165,165,0.9)', margin: 0 }}>Выключите VPN перед генерацией</p>
               </div>
             </div>
           </div>
 
           {/* ERROR */}
           {ui.error && (
-              <div style={{ background: '#fee', border: '1px solid #fcc', borderRadius: '12px', padding: '16px 20px', marginBottom: '24px', display: 'flex', gap: '12px' }}>
-                <AlertCircle style={{ width: '20px', height: '20px', color: '#dc2626' }} />
-                <span style={{ color: '#dc2626', fontSize: '15px' }}>{ui.error}</span>
+              <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '12px', padding: '16px 20px', marginBottom: '20px', display: 'flex', gap: '12px' }}>
+                <AlertCircle style={{ width: '20px', height: '20px', color: '#fca5a5' }} />
+                <span style={{ color: '#fca5a5', fontSize: '15px' }}>{ui.error}</span>
               </div>
           )}
 
           {/* RESULT */}
           {ui.result && (
-              <div style={{ background: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 6px rgba(0,0,0,0.07)', marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                  <CheckCircle style={{ width: '24px', height: '24px', color: '#10b981' }} />
-                  <h3 style={{ fontSize: '20px', fontWeight: 'bold', color: '#1f2937', margin: 0 }}>Готово!</h3>
+              <div style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: '16px', padding: '28px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+                  <CheckCircle style={{ width: '22px', height: '22px', color: '#10b981' }} />
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#f1f5f9', margin: 0 }}>Готово!</h3>
                 </div>
                 <div style={{ background: '#000', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
                   <video src={ui.result} controls playsInline style={{ width: '100%', maxHeight: '600px', display: 'block' }} />
@@ -753,13 +748,13 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* ACTIVE GENERATION */}
           {payment.hasActiveGeneration && !ui.loading && (
-              <div style={{ background: '#fefce8', border: '1px solid #f59e0b', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
+              <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '10px' }}>
                   <div style={{ display: 'flex', gap: '10px', flex: 1 }}>
-                    <Loader style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite', color: '#d97706', flexShrink: 0 }} />
+                    <Loader style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite', color: '#fbbf24', flexShrink: 0 }} />
                     <div>
-                      <strong style={{ display: 'block', marginBottom: '4px' }}>Генерация на сервере...</strong>
-                      <span style={{ fontSize: '14px', color: '#92400e' }}>
+                      <strong style={{ display: 'block', marginBottom: '4px', color: '#f1f5f9' }}>Генерация на сервере...</strong>
+                      <span style={{ fontSize: '13px', color: 'rgba(253,230,138,0.75)' }}>
                 Результат придёт в бот, даже если вы закроете приложение
                       </span>
                     </div>
@@ -786,15 +781,15 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
 
           {/* LOADING */}
           {ui.loading && (
-              <div style={{ background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', border: '2px solid #93c5fd', borderRadius: '16px', padding: '24px', marginBottom: '24px' }}>
+              <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(147,197,253,0.3)', borderRadius: '16px', padding: '24px', marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                   <Loader style={{ width: '24px', height: '24px', color: '#3b82f6', animation: 'spin 1s linear infinite' }} />
-                  <h4 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e40af', margin: 0 }}>Генерация видео...</h4>
+                  <h4 style={{ fontSize: '17px', fontWeight: '700', color: '#93c5fd', margin: 0 }}>Генерация видео...</h4>
                 </div>
-                <p style={{ fontSize: '15px', color: '#1e40af', margin: 0, lineHeight: '1.6' }}>
+                <p style={{ fontSize: '14px', color: 'rgba(147,197,253,0.8)', margin: 0, lineHeight: '1.6' }}>
                   <strong>2–5 минут.</strong> Можете закрыть страницу - результат сохранится.
                 </p>
-                <div style={{ marginTop: '16px', height: '6px', background: '#bfdbfe', borderRadius: '3px', overflow: 'hidden' }}>
+                <div style={{ marginTop: '16px', height: '6px', background: 'rgba(59,130,246,0.2)', borderRadius: '3px', overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: '100%', background: 'linear-gradient(90deg, #3b82f6, #8b5cf6, #3b82f6)', backgroundSize: '200% 100%', animation: 'progress 2s linear infinite' }} />
                 </div>
               </div>
@@ -804,41 +799,17 @@ const KlingElements = ({ onBack, tg, onBalanceUpdate }) => {
           <div style={{ marginBottom: '16px' }}>
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px',
-              background: availableBalance < payment.servicePrice ? '#fef2f2' : '#f0fdf4',
+              background: availableBalance < payment.servicePrice ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
               borderRadius: '12px', marginBottom: '16px',
-              border: availableBalance < payment.servicePrice ? '2px solid #fca5a5' : '2px solid #86efac'
+              border: availableBalance < payment.servicePrice ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(16,185,129,0.35)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
                 <Wallet style={{ width: '20px', height: '20px', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }} />
-                <span style={{ fontWeight: '600', color: availableBalance < payment.servicePrice ? '#dc2626' : '#16a34a' }}>
+                  <span style={{ fontWeight: '600', color: availableBalance < payment.servicePrice ? '#fca5a5' : '#6ee7b7' }}>
                 {payment.loadingBalance ? 'Загрузка...' : `Баланс: ${payment.balance}₽ (доступно: ${availableBalance}₽)`}
               </span>
               </div>
-              {/*<button*/}
-              {/*    onClick={handleRefreshBalance}*/}
-              {/*    disabled={payment.loadingBalance}*/}
-              {/*    style={{*/}
-              {/*      background: 'transparent',*/}
-              {/*      border: 'none',*/}
-              {/*      cursor: payment.loadingBalance ? 'not-allowed' : 'pointer',*/}
-              {/*      padding: '4px',*/}
-              {/*      display: 'flex',*/}
-              {/*      alignItems: 'center',*/}
-              {/*      marginRight: '12px',*/}
-              {/*      opacity: payment.loadingBalance ? 0.5 : 1*/}
-              {/*    }}*/}
-              {/*    title="Обновить баланс"*/}
-              {/*>*/}
-              {/*  <RefreshCw*/}
-              {/*      style={{*/}
-              {/*        width: '18px',*/}
-              {/*        height: '18px',*/}
-              {/*        color: '#6b7280',*/}
-              {/*        animation: payment.loadingBalance ? 'spin 1s linear infinite' : 'none'*/}
-              {/*      }}*/}
-              {/*  />*/}
-              {/*</button>*/}
-              <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>Стоимость: {payment.servicePrice}₽</div>
+              <div style={{ fontWeight: '700', color: 'rgba(255,255,255,0.7)', fontSize: '15px' }}>Стоимость: {payment.servicePrice}₽</div>
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, CreditCard, Zap, RefreshCw, X, Clock, ExternalLink } from 'lucide-react';
+import { ArrowLeft, CreditCard, Zap, RefreshCw, Clock, ExternalLink } from 'lucide-react';
 import apiService from '../services/api.service';
 
 const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
@@ -12,6 +12,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   const [currentPaymentId, setCurrentPaymentId] = useState(null);
   const [paymentTimeLeft, setPaymentTimeLeft] = useState(null);
   const [paymentUrl, setPaymentUrl] = useState(null);
+  // eslint-disable-next-line no-unused-vars
   const [paymentConfirmedByServer, setPaymentConfirmedByServer] = useState(false);
   const pollingIntervalRef = useRef(null);
   const timerIntervalRef = useRef(null);
@@ -58,6 +59,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
         clearInterval(timerIntervalRef.current);
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /**
@@ -404,32 +406,15 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #faf5ff 0%, #eff6ff 50%, #fce7f3 100%)', padding: '20px' }}>
+    <div style={{ minHeight: '100vh', background: '#080b14', padding: '20px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <button
           onClick={onBack}
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: 'white',
-            border: '2px solid #e5e7eb',
-            borderRadius: '12px',
-            padding: '12px 24px',
-            fontSize: '16px',
-            fontWeight: '600',
-            color: '#374151',
-            cursor: 'pointer',
-            transition: 'all 0.3s',
-            marginBottom: '32px'
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.backgroundColor = '#f9fafb';
-            e.target.style.borderColor = '#d1d5db';
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.backgroundColor = 'white';
-            e.target.style.borderColor = '#e5e7eb';
+            display: 'flex', alignItems: 'center', gap: '8px',
+            background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: '12px', padding: '10px 20px', fontSize: '15px',
+            fontWeight: '600', color: '#f1f5f9', cursor: 'pointer', marginBottom: '32px'
           }}
         >
           <ArrowLeft style={{ width: '20px', height: '20px' }} />
@@ -437,7 +422,7 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
         </button>
 
         <div style={{ textAlign: 'center', marginBottom: '60px' }}>
-          <h1 style={{ fontSize: '42px', fontWeight: 'bold', color: '#1f2937', marginBottom: '16px' }}>
+          <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#f1f5f9', marginBottom: '16px' }}>
             Пополнить Баланс
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
@@ -459,12 +444,10 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
               onClick={refreshBalance}
               disabled={checkingPayment}
               style={{
-                background: 'white',
-                border: '2px solid #a855f7',
-                borderRadius: '12px',
-                padding: '12px',
+                background: 'rgba(168,85,247,0.1)',
+                border: '1px solid rgba(168,85,247,0.35)',
+                borderRadius: '12px', padding: '12px',
                 cursor: checkingPayment ? 'not-allowed' : 'pointer',
-                transition: 'all 0.3s'
               }}
               title="Обновить баланс"
             >
@@ -481,21 +464,14 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
           
           {/* ✅ Таймер и кнопка перехода к оплате */}
           {checkingPayment && currentPaymentId && (
-            <div style={{ 
-              marginTop: '30px', 
-              padding: '24px',
-              background: 'white',
-              borderRadius: '16px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-              border: '2px solid #fbbf24'
-            }}>
+            <div style={{ marginTop: '30px', padding: '24px', background: 'rgba(245,158,11,0.08)', borderRadius: '16px', border: '1px solid rgba(245,158,11,0.3)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '16px' }}>
                 <Clock style={{ width: '24px', height: '24px', color: '#f59e0b' }} />
                 <span style={{ fontSize: '20px', fontWeight: 'bold', color: '#f59e0b' }}>
                   Ожидание оплаты: {paymentTimeLeft !== null ? formatTime(paymentTimeLeft) : '10:00'}
                 </span>
               </div>
-              <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '16px' }}>
+              <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.4)', marginBottom: '16px' }}>
                 🔄 Автоматическая проверка статуса платежа...
               </p>
               {paymentUrl && (
@@ -534,14 +510,14 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
             </div>
           )}
 
-          <p style={{ color: '#6b7280', fontSize: '18px', marginTop: '20px' }}>
+          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '16px', marginTop: '20px' }}>
             {checkingPayment ? '🔄 Проверяем статус платежа...' : 'Выберите удобный пакет для пополнения'}
           </p>
         </div>
 
         {loadingPackages ? (
           <div style={{ textAlign: 'center', padding: '40px' }}>
-            <p style={{ fontSize: '18px', color: '#6b7280' }}>Загружаем пакеты...</p>
+            <p style={{ fontSize: '17px', color: 'rgba(255,255,255,0.45)' }}>Загружаем пакеты...</p>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '24px', marginBottom: '40px' }}>
@@ -549,29 +525,15 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
               <div
                 key={idx}
                 style={{
-                  backgroundColor: 'white',
+                  background: pack.popular ? 'rgba(168,85,247,0.1)' : 'rgba(255,255,255,0.04)',
                   borderRadius: '20px',
-                  boxShadow: pack.popular ? '0 16px 48px rgba(168, 85, 247, 0.3)' : '0 8px 32px rgba(0,0,0,0.12)',
-                  padding: '32px',
-                  border: pack.popular ? '3px solid #a855f7' : '3px solid #e5e7eb',
-                  cursor: 'pointer',
-                  transition: 'all 0.3s',
-                  position: 'relative',
-                  transform: pack.popular ? 'scale(1.05)' : 'scale(1)',
-                  textAlign: 'center'
+                  padding: '28px',
+                  border: pack.popular ? '2px solid rgba(168,85,247,0.6)' : '1px solid rgba(255,255,255,0.08)',
+                  cursor: 'pointer', transition: 'all 0.25s', position: 'relative',
+                  transform: pack.popular ? 'scale(1.04)' : 'scale(1)', textAlign: 'center'
                 }}
-                onMouseEnter={(e) => {
-                  if (!pack.popular) {
-                    e.currentTarget.style.borderColor = '#a855f7';
-                    e.currentTarget.style.transform = 'scale(1.05)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!pack.popular) {
-                    e.currentTarget.style.borderColor = '#e5e7eb';
-                    e.currentTarget.style.transform = 'scale(1)';
-                  }
-                }}
+                onMouseEnter={(e) => { if (!pack.popular) { e.currentTarget.style.borderColor = 'rgba(168,85,247,0.4)'; e.currentTarget.style.transform = 'scale(1.03)'; } }}
+                onMouseLeave={(e) => { if (!pack.popular) { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; e.currentTarget.style.transform = 'scale(1)'; } }}
               >
                 {pack.popular && (
                   <div
@@ -592,10 +554,10 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
                   </div>
                 )}
                 
-                <div style={{ fontSize: '48px', fontWeight: 'bold', color: '#1f2937', marginBottom: '8px' }}>
+                <div style={{ fontSize: '44px', fontWeight: '800', color: '#f1f5f9', marginBottom: '8px' }}>
                   {pack.amount} ₽
                 </div>
-                <div style={{ fontSize: '14px', color: '#6b7280', marginBottom: '16px' }}>
+                <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
                   {pack.description}
                 </div>
                 <button
@@ -634,10 +596,10 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
 
         {paymentHistory.length > 0 && (
           <div style={{ marginBottom: '40px' }}>
-            <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', marginBottom: '20px', textAlign: 'center' }}>
+            <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#f1f5f9', marginBottom: '16px', textAlign: 'center' }}>
               📜 История пополнений
             </h3>
-            <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', overflow: 'hidden' }}>
+            <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
               {paymentHistory.map((payment) => (
                 <div
                   key={payment._id}
@@ -646,18 +608,18 @@ const Balance = ({ onBack, balance: initialBalance, onBalanceUpdate }) => {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     padding: '20px 24px',
-                    borderBottom: '1px solid #e5e7eb'
+                    borderBottom: '1px solid rgba(255,255,255,0.07)'
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     <span style={{ fontSize: '18px', fontWeight: '600', color: '#28a745' }}>
                       +{payment.amount}₽
                     </span>
-                    <span style={{ fontSize: '14px', color: '#6b7280' }}>
+                    <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)' }}>
                       {formatDate(payment.createdAt)}
                     </span>
                   </div>
-                  <span style={{ fontSize: '14px', padding: '5px 10px', borderRadius: '5px', background: '#f3f4f6' }}>
+                  <span style={{ fontSize: '13px', padding: '4px 10px', borderRadius: '6px', background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.55)' }}>
                     {getStatusText(payment.status)}
                   </span>
                 </div>
