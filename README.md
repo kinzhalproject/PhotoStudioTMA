@@ -296,45 +296,9 @@ ZhivotPhotoBotTMA/
 
 ---
 
-## ⚙️ Запуск локально
 
-```bash
-# Backend
-cd backend
-cp .env.example .env   # заполнить TELEGRAM_BOT_TOKEN, MONGODB_URI, YOOKASSA_*
-npm install
-npm run dev
 
-# Frontend
-cd frontend
-npm install
-npm start              # → http://localhost:3000
-```
 
-### Переменные окружения (backend)
-
-```env
-TELEGRAM_BOT_TOKEN=     # токен от @BotFather
-MONGODB_URI=            # MongoDB Atlas connection string
-YOOKASSA_SHOP_ID=       # ID магазина в ЮKassa
-YOOKASSA_SECRET_KEY=    # секретный ключ ЮKassa
-GENAPI_KEY=             # ключ GenAPI.ru
-MINI_APP_URL=           # URL задеплоенного фронтенда
-JWT_SECRET=             # секрет для подписи токенов
-```
-
----
-
-## 🌐 Деплой
-
-```
-Frontend → Netlify  (Base: frontend/, Build: npm run build, Publish: build/)
-Backend  → VPS/Railway с PM2 (ecosystem.config.js)
-DB       → MongoDB Atlas
-Bot      → Webhook через ngrok (dev) / домен (prod)
-```
-
----
 
 <div align="center">
 
